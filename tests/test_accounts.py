@@ -8,6 +8,8 @@ import pytest
 from argon2 import PasswordHasher
 from sqlalchemy import text
 
+from tests.conftest import code_in
+
 URL = "/api/v1/auth"
 SAM = {"name": "Sam", "email": "sam@example.com", "password": "correct horse battery"}
 
@@ -38,10 +40,6 @@ def accounts(engine):
             return db.execute(text("SELECT * FROM accounts ORDER BY id")).all()
 
     return read
-
-
-def code_in(email) -> str:
-    return re.search(r"^\S{40,}$", email.body, re.MULTILINE).group()
 
 
 def assert_error(response, status_code, code):
@@ -274,7 +272,7 @@ def test_changes_from_other_websites_are_refused(client, mailbox, origin):
     response = client.post(f"{URL}/signup", json=SAM, headers=headers)
     assert_error(response, 403, "cross_origin")
     assert mailbox.emails == []
-    interview = {"candidate_name": "Sam", "role": "Engineer", "experience": 1}
+    interview = {"role": "Engineer", "experience": 1}
     response = client.post("/api/v1/interviews", json=interview, headers=headers)
     assert_error(response, 403, "cross_origin")
 

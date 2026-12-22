@@ -4,7 +4,7 @@ Last verified: 2026-12-22. Update this file at the end of each milestone. Only l
 
 ## Checkpoint
 
-Milestone 1 is merged. **Milestone 2 is in progress** on one branch, following the spec and tickets in GitHub Issues (#3). Done so far: the interview workflow runs on PostgreSQL (#4), and people can sign up and confirm their address (#5), and log in and out (#6). Next: making interviews private to their owner (#7).
+Milestone 1 is merged. **Milestone 2 is in progress** on one branch, following the spec and tickets in GitHub Issues (#3). Done so far: the interview workflow runs on PostgreSQL (#4), and people can sign up and confirm their address (#5), and log in and out (#6). Interviews are private to their owner (#7). Next: password reset (#8), deleting an interview (#9), the spending cap (#10), clean-up (#14) or the import (#15), in any order.
 
 PostgreSQL starts empty. The four existing interviews are still in SQLite until they are imported (#15 and #16).
 
@@ -18,6 +18,7 @@ PostgreSQL starts empty. The four existing interviews are still in SQLite until 
 | The whole workflow on PostgreSQL 18 | Automated tests, and by hand on a running server with a stand-in for OpenAI |
 | Sign up, confirm an address and resend the code | Automated tests, and by hand on a running server with the local mailbox |
 | Log in, stay logged in and log out, with CSRF protection | Automated tests, and by hand in Chrome on `localhost` and `127.0.0.1` |
+| Interviews are private to the account that created them | Automated tests of every interview endpoint, and by hand with two accounts on a running server |
 | Overlapping requests: double submission, cancelling or ending during an evaluation | Automated tests, and simultaneous requests to a running server |
 | Timeouts, limited retries, and logs without candidate text | Automated tests against a fake network |
 | Migration of the four existing interviews to the Milestone 1 schema | Automated tests, then every field compared with the backup after migrating the real database |
@@ -29,7 +30,7 @@ PostgreSQL starts empty. The four existing interviews are still in SQLite until 
 
 ## Known problems
 
-- Interviews are not tied to accounts yet: anyone who can reach the API can read every interview and spend OpenAI credit (Milestone 2). Do not deploy before then.
+- No spending cap or daily limit: anyone with an account can spend OpenAI credit without limit (#10, #11). Do not deploy before then.
 - Retrying the same pending evaluation several times at once makes several paid calls, though only one result is saved. The usage limits in Milestone 2 should cover this.
 - Emails are limited per address, but one visitor can still sign up many different addresses. Add a limit per network address before launch.
 - Behind a hosting provider's proxy, every visitor can seem to have the same network address, and failed logins would be counted together. Configure trusted proxies when deploying (Milestone 4).

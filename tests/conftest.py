@@ -1,3 +1,4 @@
+import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -120,10 +121,19 @@ def engine(migrated_engine) -> Engine:
 
 
 @pytest.fixture
-def client(engine, llm, clock, mailbox) -> TestClient:
+def device(engine, llm, clock, mailbox):
+    """Make browsers, each with its own cookies."""
+
     def test_db():
         with Session(engine, expire_on_commit=False) as session:
             yield session
+
+    def make(address="203.0.113.5", base_url="https://testserver") -> TestClient:
+        # HTTPS, because the session cookie is Secure. Return a 500 response instead of raising,
+        # as a real server does.
+        return TestClient(
+            app, base_url=base_url, client=(address, 50000), raise_server_exceptions=False
+        )
 
     app.dependency_overrides = {
         get_db: test_db,
@@ -131,12 +141,40 @@ def client(engine, llm, clock, mailbox) -> TestClient:
         get_clock: lambda: clock,
         get_email_sender: lambda: mailbox,
     }
-    # Return a 500 response instead of raising, as a real server does.
-    # HTTPS, because the session cookie is Secure.
-    yield TestClient(
-        app,
-        base_url="https://testserver",
-        client=("203.0.113.5", 50000),
-        raise_server_exceptions=False,
-    )
+    yield make
     app.dependency_overrides = {}
+
+
+@pytest.fixture
+def client(device) -> TestClient:
+    """A visitor who is not logged in."""
+    return device()
+
+
+@pytest.fixture
+def candidate(device, mailbox):
+    """Sign up a Candidate and return their logged-in browser."""
+
+    def make(name="Sam") -> TestClient:
+        details = {"email": f"{name.lower()}@example.com", "password": "correct horse battery"}
+        browser = device()
+        browser.post(f"{AUTH}/signup", json=details | {"name": name})
+        browser.post(f"{AUTH}/verify-email", json={"token": code_in(mailbox.emails.pop())})
+        log_in(browser, details)
+        return browser
+
+    return make
+
+
+AUTH = "/api/v1/auth"
+
+
+def code_in(email: Email) -> str:
+    return re.search(r"^\S{40,}$", email.body, re.MULTILINE).group()
+
+
+def log_in(browser: TestClient, details: dict) -> None:
+    """Log in and send the CSRF token from now on, as the web app will."""
+    response = browser.post(f"{AUTH}/login", json=details)
+    assert response.status_code == 200
+    browser.headers["X-CSRF-Token"] = response.json()["csrf_token"]

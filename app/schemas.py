@@ -53,22 +53,27 @@ EmailAddress = Annotated[EmailStr, AfterValidator(normalise_email)]
 NewPassword = Annotated[SecretStr, AfterValidator(check_password_length)]
 
 
-class SignUp(BaseModel):
+class RequestBody(BaseModel):
+    # Refuse unknown fields. Ignoring them would hide mistakes such as a misspelt option.
+    model_config = ConfigDict(extra="forbid")
+
+
+class SignUp(RequestBody):
     name: ShortText
     email: EmailAddress
     password: NewPassword = Field(description="12 to 128 characters")
 
 
-class LogIn(BaseModel):
+class LogIn(RequestBody):
     email: EmailAddress
     password: SecretStr = Field(max_length=128)
 
 
-class EmailRequest(BaseModel):
+class EmailRequest(RequestBody):
     email: EmailAddress
 
 
-class TokenRequest(BaseModel):
+class TokenRequest(RequestBody):
     token: SecretStr = Field(max_length=200, description="The code from the email")
 
 
@@ -90,8 +95,7 @@ class AccountOut(BaseModel):
         )
 
 
-class InterviewCreate(BaseModel):
-    candidate_name: ShortText
+class InterviewCreate(RequestBody):
     role: ShortText
     experience: int = Field(ge=0, le=50, description="Years of experience")
     difficulty: Difficulty | None = Field(
@@ -99,7 +103,7 @@ class InterviewCreate(BaseModel):
     )
 
 
-class AnswerCreate(BaseModel):
+class AnswerCreate(RequestBody):
     answer_text: AnswerText
 
 

@@ -9,7 +9,12 @@ from sqlalchemy.exc import IntegrityError
 from tests.conftest import assessment
 
 URL = "/api/v1/interviews"
-NEW = {"candidate_name": "Sam", "role": "Backend Engineer", "experience": 3}
+NEW = {"role": "Backend Engineer", "experience": 3}
+
+
+@pytest.fixture
+def client(candidate):
+    return candidate()
 
 
 @pytest.fixture
@@ -58,6 +63,7 @@ def statuses(body):
 def test_new_interview_is_in_progress_without_a_score(interview, client):
     assert interview["status"] == "in_progress"
     assert interview["overall_score"] is None
+    assert interview["candidate_name"] == "Sam"
     assert (interview["level"], interview["difficulty"]) == ("Intermediate", "Medium")
     assert interview["created_at"] == "2026-01-15T12:00:00Z"  # The fake clock's time.
     assert [q["question_number"] for q in interview["questions"]] == [1, 2, 3, 4, 5]
@@ -72,8 +78,9 @@ def test_candidate_can_override_the_difficulty(client, llm):
 
 
 @pytest.mark.parametrize("change", [
-    {"candidate_name": ""},
-    {"candidate_name": "   "},
+    {"candidate_name": "Eve"},  # Comes from the account.
+    {"dificulty": "Hard"},
+    {"role": "   "},
     {"role": "\t\n"},
     {"role": "x" * 101},
     {"role": "null\x00character"},

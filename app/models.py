@@ -47,6 +47,10 @@ class Interview(Base):
     __tablename__ = "interviews"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    account_id: Mapped[int] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE", name="fk_interviews_account"), index=True
+    )
+    # Copied from the account, so an interview keeps the name it was created with.
     candidate_name: Mapped[str] = mapped_column(String)
     role: Mapped[str] = mapped_column(String)
     experience: Mapped[int]

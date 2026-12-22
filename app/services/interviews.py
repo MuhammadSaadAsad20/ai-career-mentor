@@ -1,4 +1,8 @@
-"""The interview workflow. See "Interview workflow" in docs/ARCHITECTURE.md."""
+"""The interview workflow. See "Interview workflow" in docs/ARCHITECTURE.md.
+
+Every function takes the owner, the account that is logged in, and finds only that account's
+interviews. To everybody else, an interview looks as if it does not exist.
+"""
 
 import logging
 
@@ -9,6 +13,7 @@ from app.clock import Clock
 from app.errors import ConflictError, LLMError, NotFoundError
 from app.llm import QUESTIONS_PER_INTERVIEW, LLMClient
 from app.models import (
+    Account,
     Answer,
     Difficulty,
     Evaluation,
@@ -32,8 +37,8 @@ def create_interview(
     db: Session,
     llm: LLMClient,
     clock: Clock,
+    owner: Account,
     *,
-    candidate_name: str,
     role: str,
     experience: int,
     difficulty: Difficulty | None = None,
@@ -49,7 +54,8 @@ def create_interview(
         raise LLMError("The AI service did not return a full set of questions.")
 
     interview = Interview(
-        candidate_name=candidate_name,
+        account_id=owner.id,
+        candidate_name=owner.name,
         role=role,
         experience=experience,
         level=level,
@@ -64,19 +70,24 @@ def create_interview(
     )
     db.add(interview)
     db.commit()
-    return get_interview(db, interview.id)
+    return get_interview(db, owner, interview.id)
 
 
-def list_interviews(db: Session, *, limit: int, offset: int) -> tuple[list[Interview], int]:
-    total = db.scalar(select(func.count()).select_from(Interview))
-    page = db.scalars(select(Interview).order_by(Interview.id.desc()).limit(limit).offset(offset))
+def list_interviews(
+    db: Session, owner: Account, *, limit: int, offset: int
+) -> tuple[list[Interview], int]:
+    owned = Interview.account_id == owner.id
+    total = db.scalar(select(func.count()).select_from(Interview).where(owned))
+    page = db.scalars(
+        select(Interview).where(owned).order_by(Interview.id.desc()).limit(limit).offset(offset)
+    )
     return list(page), total
 
 
-def get_interview(db: Session, interview_id: int) -> Interview:
+def get_interview(db: Session, owner: Account, interview_id: int) -> Interview:
     interview = db.scalar(
         select(Interview)
-        .where(Interview.id == interview_id)
+        .where(Interview.id == interview_id, Interview.account_id == owner.id)
         .options(WITH_QUESTIONS)
         # Always show what is in the database, not what this session loaded earlier.
         .execution_options(populate_existing=True)
@@ -87,9 +98,15 @@ def get_interview(db: Session, interview_id: int) -> Interview:
 
 
 def submit_answer(
-    db: Session, llm: LLMClient, *, interview_id: int, question_id: int, answer_text: str
+    db: Session,
+    llm: LLMClient,
+    owner: Account,
+    *,
+    interview_id: int,
+    question_id: int,
+    answer_text: str,
 ) -> Interview:
-    interview = _lock_in_progress(db, interview_id)
+    interview = _lock_in_progress(db, owner, interview_id)
     question = _find_question(interview, question_id)
     if question.skipped:
         raise ConflictError("This question was skipped.")
@@ -101,17 +118,17 @@ def submit_answer(
     db.commit()
 
     try:
-        _evaluate(db, llm, interview, question)
+        _evaluate(db, llm, owner, interview, question)
     except LLMError:
         # The answer is safe, so this is not an error for the candidate. It is left pending.
         logger.warning("evaluation_pending interview_id=%d question_id=%d", interview.id, question.id)
-    return get_interview(db, interview_id)
+    return get_interview(db, owner, interview_id)
 
 
 def retry_evaluation(
-    db: Session, llm: LLMClient, *, interview_id: int, question_id: int
+    db: Session, llm: LLMClient, owner: Account, *, interview_id: int, question_id: int
 ) -> Interview:
-    interview = get_interview(db, interview_id)
+    interview = get_interview(db, owner, interview_id)
     _require_in_progress(interview)
     question = _find_question(interview, question_id)
     if question.answer is None:
@@ -120,13 +137,13 @@ def retry_evaluation(
         raise ConflictError("This answer has already been evaluated.")
     db.commit()
 
-    _evaluate(db, llm, interview, question)
-    return get_interview(db, interview_id)
+    _evaluate(db, llm, owner, interview, question)
+    return get_interview(db, owner, interview_id)
 
 
-def end_interview(db: Session, interview_id: int) -> Interview:
+def end_interview(db: Session, owner: Account, interview_id: int) -> Interview:
     """End early. Unanswered questions are skipped; saved answers still get their evaluation."""
-    interview = _lock_in_progress(db, interview_id)
+    interview = _lock_in_progress(db, owner, interview_id)
     for question in interview.questions:
         if question.answer is None:
             question.skipped = True
@@ -135,14 +152,16 @@ def end_interview(db: Session, interview_id: int) -> Interview:
     return interview
 
 
-def cancel_interview(db: Session, interview_id: int) -> Interview:
-    interview = _lock_in_progress(db, interview_id)
+def cancel_interview(db: Session, owner: Account, interview_id: int) -> Interview:
+    interview = _lock_in_progress(db, owner, interview_id)
     interview.status = InterviewStatus.CANCELLED
     db.commit()
     return interview
 
 
-def _evaluate(db: Session, llm: LLMClient, interview: Interview, question: Question) -> None:
+def _evaluate(
+    db: Session, llm: LLMClient, owner: Account, interview: Interview, question: Question
+) -> None:
     """Assess a saved answer. No transaction is open while the LLM is working."""
     assessment = llm.evaluate_answer(
         role=interview.role,
@@ -151,7 +170,7 @@ def _evaluate(db: Session, llm: LLMClient, interview: Interview, question: Quest
     )
 
     # The interview may have been ended, cancelled or evaluated by another request meanwhile.
-    interview = _lock(db, interview.id)
+    interview = _lock(db, owner, interview.id)
     if interview.status != InterviewStatus.IN_PROGRESS:
         db.rollback()
         return
@@ -192,17 +211,21 @@ def _finish_if_done(interview: Interview) -> None:
         interview.status = InterviewStatus.CANCELLED
 
 
-def _lock(db: Session, interview_id: int) -> Interview:
+def _lock(db: Session, owner: Account, interview_id: int) -> Interview:
     """Lock the interview's row, then read, so two requests cannot act on the same old state.
 
     A second request waits here until the first one commits, and then sees its changes.
     """
-    db.execute(select(Interview.id).where(Interview.id == interview_id).with_for_update())
-    return get_interview(db, interview_id)
+    db.execute(
+        select(Interview.id)
+        .where(Interview.id == interview_id, Interview.account_id == owner.id)
+        .with_for_update()
+    )
+    return get_interview(db, owner, interview_id)
 
 
-def _lock_in_progress(db: Session, interview_id: int) -> Interview:
-    interview = _lock(db, interview_id)
+def _lock_in_progress(db: Session, owner: Account, interview_id: int) -> Interview:
+    interview = _lock(db, owner, interview_id)
     _require_in_progress(interview)
     return interview
 

@@ -24,7 +24,9 @@ Every API request passes two checks before its route runs, so a new route cannot
 1. **Origin:** a change requested by another website is refused.
 2. **Session:** the cookie is looked up. If it belongs to a session, every change also needs that session's CSRF token.
 
-A route that needs a login asks for the current session, and gets `401` returned for it otherwise.
+A route that needs a login asks for the current session, and gets `401` returned for it otherwise. All interview routes need one.
+
+Services never decide who is logged in. Routes pass them the owner, and every interview query includes it. Another account's interview is therefore simply not found, and the response is the same `404` as for one that does not exist.
 
 ## Target for version 1
 

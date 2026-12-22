@@ -8,7 +8,7 @@ from fastapi import Depends, Header, Request, Response
 
 from app.config import get_settings
 from app.errors import InvalidCSRFTokenError, NotLoggedInError
-from app.models import LoginSession
+from app.models import Account, LoginSession
 from app.routes.dependencies import Db, Now
 from app.routes.origin import SAFE_METHODS
 from app.services import sessions as service
@@ -74,6 +74,13 @@ def require_session(
 
 
 CurrentSession = Annotated[LoginSession, Depends(require_session)]
+
+
+def require_account(session: CurrentSession) -> Account:
+    return session.account
+
+
+CurrentAccount = Annotated[Account, Depends(require_account)]
 
 
 def network_address(request: Request) -> str:

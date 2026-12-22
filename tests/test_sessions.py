@@ -5,29 +5,16 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from argon2 import PasswordHasher
-from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app.config import get_settings
-from app.main import app
 from app.services import passwords
-from tests.test_accounts import SAM, URL, assert_error, code_in
+from tests.conftest import code_in
+from tests.test_accounts import SAM, URL, assert_error
 
 LOGIN = {"email": SAM["email"], "password": SAM["password"]}
 WRONG = LOGIN | {"password": "wrong password!"}
 ACCOUNT = "/api/v1/account"
-
-
-@pytest.fixture
-def device(client):
-    """Another browser, with its own cookies."""
-
-    def make(address="203.0.113.5", base_url="https://testserver") -> TestClient:
-        return TestClient(
-            app, base_url=base_url, client=(address, 50000), raise_server_exceptions=False
-        )
-
-    return make
 
 
 @pytest.fixture
@@ -178,7 +165,7 @@ def test_changes_work_with_the_csrf_token(account, client, llm, engine):
             )).scalar())
 
     llm.during_call = look
-    interview = {"candidate_name": "Sam", "role": "Engineer", "experience": 1}
+    interview = {"role": "Engineer", "experience": 1}
     response = client.post("/api/v1/interviews", json=interview, headers={"X-CSRF-Token": csrf})
     assert response.status_code == 201
     # Checking the session must not leave a transaction open during the LLM call.

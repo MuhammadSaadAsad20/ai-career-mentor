@@ -3,7 +3,7 @@
 [![CI](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml)
 
 **Status: under construction.** The complete text interview workflow works through the API. There is
-no web app yet, and interviews are not private to an account yet, so run it only on your own machine. Speech and resume features are
+no web app yet, and no limit on OpenAI spending yet, so run it only on your own machine. Speech and resume features are
 planned and not built.
 
 A mock-interview engine. It generates role-appropriate questions with an LLM, scores each typed
@@ -18,8 +18,8 @@ answer against a fixed rubric, and returns structured feedback.
 - Calculates the overall score in code, from fixed rubric weights.
 - Saves every answer before scoring it, so a failed AI call never loses one and can be retried.
 - Lets an interview be resumed, ended early or cancelled.
-- Lets people sign up, confirm their email address, log in and log out. Interviews are not tied to an
-  account yet.
+- Lets people sign up, confirm their email address, log in and log out.
+- Keeps each interview private to the account that created it.
 
 ## API
 
@@ -41,7 +41,7 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `POST /interviews/{id}/end` | End early and skip the remaining questions |
 | `POST /interviews/{id}/cancel` | Discard the interview |
 
-While logged in, send the CSRF token from `GET /account` as the `X-CSRF-Token` header with every `POST`.
+Interviews need a login. While logged in, send the CSRF token from `GET /account` as the `X-CSRF-Token` header with every `POST`.
 
 Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`.
 

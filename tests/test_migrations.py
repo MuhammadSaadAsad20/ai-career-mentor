@@ -58,7 +58,7 @@ def rows(engine, query):
 
 def test_existing_interviews_survive(old_db):
     url, engine = old_db
-    migrate(url, "head")
+    migrate(url, "0005")
 
     created = CREATED.replace(tzinfo=timezone.utc)
     assert rows(
@@ -79,6 +79,16 @@ def test_existing_interviews_survive(old_db):
         "strengths, improvements, better_answer FROM evaluations WHERE answer_id = 4",
     ) == [(4, 6.0, 5, 6, 4, None, ["Clear", "Correct"], ["Be specific"], "Better")]
     assert rows(engine, "SELECT count(*) FROM evaluations") == [(5,)]
+
+
+def test_interviews_without_an_owner_stop_the_migration(old_db):
+    """The import gives old interviews an owner. Until then, nobody may guess or delete them."""
+    url, engine = old_db
+    migrate(url, "0005")
+    with pytest.raises(RuntimeError, match="4 interviews have no owner"):
+        migrate(url, "head")
+    assert rows(engine, "SELECT version_num FROM alembic_version") == [("0005",)]
+    assert rows(engine, "SELECT count(*) FROM interviews") == [(4,)]
 
 
 def test_a_failed_migration_changes_nothing(old_db):
