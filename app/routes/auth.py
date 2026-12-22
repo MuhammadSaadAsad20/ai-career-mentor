@@ -1,11 +1,27 @@
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
 
 from app.emails import Email, EmailSender, QueueEmail, get_email_sender, send_or_log
 from app.routes.dependencies import Db, Now
-from app.schemas import EmailRequest, ErrorResponse, Message, SignUp, TokenRequest
+from app.routes.session import (
+    CurrentSession,
+    clear_session_cookie,
+    network_address,
+    session_token,
+    set_session_cookie,
+)
+from app.schemas import (
+    AccountOut,
+    EmailRequest,
+    ErrorResponse,
+    LogIn,
+    Message,
+    SignUp,
+    TokenRequest,
+)
 from app.services import accounts as service
+from app.services import sessions
 
 router = APIRouter(
     prefix="/auth",
@@ -72,3 +88,33 @@ def resend_verification(body: EmailRequest, db: Db, clock: Now, queue_email: Ema
     """
     service.resend_confirmation(db, clock, queue_email, email=body.email)
     return Message(message="If this address is waiting for confirmation, an email is on its way.")
+
+
+@router.post(
+    "/login",
+    response_model=AccountOut,
+    responses={401: {"model": ErrorResponse}} | RATE_LIMITED,
+)
+def log_in(body: LogIn, request: Request, response: Response, db: Db, clock: Now):
+    """Start a session, kept in a cookie. Returns the same as `GET /account`."""
+    login = sessions.log_in(
+        db,
+        clock,
+        email=body.email,
+        password=body.password.get_secret_value(),
+        network_address=network_address(request),
+        old_token=session_token(request),
+    )
+    set_session_cookie(request, response, login.token)
+    return AccountOut.from_session(login.session)
+
+
+@router.post(
+    "/logout",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={401: {"model": ErrorResponse}},
+)
+def log_out(session: CurrentSession, request: Request, response: Response, db: Db):
+    """End this browser's session. Other devices stay logged in."""
+    sessions.log_out(db, session)
+    clear_session_cookie(request, response)

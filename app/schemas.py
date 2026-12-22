@@ -14,7 +14,7 @@ from pydantic import (
     computed_field,
 )
 
-from app.models import Difficulty, InterviewStatus, Level
+from app.models import Difficulty, InterviewStatus, Level, LoginSession
 
 
 def reject_null_characters(text: str) -> str:
@@ -59,6 +59,11 @@ class SignUp(BaseModel):
     password: NewPassword = Field(description="12 to 128 characters")
 
 
+class LogIn(BaseModel):
+    email: EmailAddress
+    password: SecretStr = Field(max_length=128)
+
+
 class EmailRequest(BaseModel):
     email: EmailAddress
 
@@ -69,6 +74,20 @@ class TokenRequest(BaseModel):
 
 class Message(BaseModel):
     message: str
+
+
+class AccountOut(BaseModel):
+    name: str
+    email: str
+    csrf_token: str = Field(description="Send as the X-CSRF-Token header with every change")
+
+    @classmethod
+    def from_session(cls, session: LoginSession) -> "AccountOut":
+        return cls(
+            name=session.account.name,
+            email=session.account.email,
+            csrf_token=session.csrf_token,
+        )
 
 
 class InterviewCreate(BaseModel):

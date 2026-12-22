@@ -13,11 +13,13 @@ from app.models import RateLimitEvent
 
 def count_or_refuse(
     db: Session, clock: Clock, *, action: str, key: str, limit: int, window: timedelta
-) -> None:
+) -> RateLimitEvent:
     """Record one more action for `key`, or raise if it reached `limit` within `window`.
 
     Until the caller's transaction ends, other requests for the same action and key wait here.
     They can therefore neither pass the limit together nor act on the same key at once.
+
+    Delete the returned event if the action turns out not to count.
     """
     # Hashed because the key can be the email address of somebody without an account.
     key_hash = hashlib.sha256(f"{action}:{key}".encode()).hexdigest()
@@ -34,4 +36,6 @@ def count_or_refuse(
         raise RateLimitedError(
             "Too many requests. Please try again later.", retry_at=recent[-1] + window
         )
-    db.add(RateLimitEvent(key_hash=key_hash, created_at=now))
+    event = RateLimitEvent(key_hash=key_hash, created_at=now)
+    db.add(event)
+    return event

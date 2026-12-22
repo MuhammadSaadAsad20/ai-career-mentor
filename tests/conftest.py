@@ -132,5 +132,11 @@ def client(engine, llm, clock, mailbox) -> TestClient:
         get_email_sender: lambda: mailbox,
     }
     # Return a 500 response instead of raising, as a real server does.
-    yield TestClient(app, raise_server_exceptions=False)
+    # HTTPS, because the session cookie is Secure.
+    yield TestClient(
+        app,
+        base_url="https://testserver",
+        client=("203.0.113.5", 50000),
+        raise_server_exceptions=False,
+    )
     app.dependency_overrides = {}

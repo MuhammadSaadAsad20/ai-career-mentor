@@ -33,6 +33,22 @@ class CrossOriginError(AppError):
     code = "cross_origin"
 
 
+class InvalidCSRFTokenError(AppError):
+    code = "invalid_csrf_token"
+
+
+class NotLoggedInError(AppError):
+    code = "not_logged_in"
+
+
+class InvalidCredentialsError(AppError):
+    code = "invalid_credentials"
+
+
+class EmailNotConfirmedError(AppError):
+    code = "email_not_confirmed"
+
+
 class RateLimitedError(AppError):
     code = "rate_limited"
 

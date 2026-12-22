@@ -1,6 +1,7 @@
 import unicodedata
 
 from argon2 import PasswordHasher, Type
+from argon2.exceptions import VerifyMismatchError
 
 # OWASP's recommended minimum for Argon2id: 19 MiB of memory, 2 iterations, 1 lane.
 # The settings are stored inside each hash, so changing them does not break old passwords.
@@ -11,6 +12,26 @@ def hash_password(password: str) -> str:
     return _hasher.hash(_normalise(password))
 
 
+def verify_password(password_hash: str | None, password: str) -> bool:
+    """Check a password. Without a hash, do the same work and return False.
+
+    Otherwise a fast answer would reveal that an address has no account.
+    """
+    try:
+        _hasher.verify(password_hash or _DUMMY_HASH, _normalise(password))
+    except VerifyMismatchError:
+        return False
+    return password_hash is not None
+
+
+def needs_rehash(password_hash: str) -> bool:
+    """Whether the hash was made with older settings than the current ones."""
+    return _hasher.check_needs_rehash(password_hash)
+
+
 def _normalise(password: str) -> str:
     # Keyboards can send the same accented letter as different bytes.
     return unicodedata.normalize("NFKC", password)
+
+
+_DUMMY_HASH = hash_password("not a real password")

@@ -3,7 +3,7 @@
 [![CI](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml)
 
 **Status: under construction.** The complete text interview workflow works through the API. There is
-no web app and no login yet, so run it only on your own machine. Speech and resume features are
+no web app yet, and interviews are not private to an account yet, so run it only on your own machine. Speech and resume features are
 planned and not built.
 
 A mock-interview engine. It generates role-appropriate questions with an LLM, scores each typed
@@ -18,8 +18,8 @@ answer against a fixed rubric, and returns structured feedback.
 - Calculates the overall score in code, from fixed rubric weights.
 - Saves every answer before scoring it, so a failed AI call never loses one and can be retried.
 - Lets an interview be resumed, ended early or cancelled.
-- Lets people sign up and confirm their email address. Logging in is not built yet, so interviews are
-  not tied to an account.
+- Lets people sign up, confirm their email address, log in and log out. Interviews are not tied to an
+  account yet.
 
 ## API
 
@@ -30,6 +30,9 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `POST /auth/signup` | Create an account and email a confirmation code |
 | `POST /auth/verify-email` | Confirm the address with that code |
 | `POST /auth/resend-verification` | Email another code |
+| `POST /auth/login` | Log in, which sets a session cookie |
+| `POST /auth/logout` | Log out of this browser |
+| `GET /account` | View the logged-in account and its CSRF token |
 | `POST /interviews` | Create an interview and its questions |
 | `GET /interviews?limit=20&offset=0` | List interviews, newest first |
 | `GET /interviews/{id}` | View one interview with its answers and feedback |
@@ -37,6 +40,8 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `POST /interviews/{id}/questions/{question_id}/evaluation` | Retry a failed evaluation |
 | `POST /interviews/{id}/end` | End early and skip the remaining questions |
 | `POST /interviews/{id}/cancel` | Discard the interview |
+
+While logged in, send the CSRF token from `GET /account` as the `X-CSRF-Token` header with every `POST`.
 
 Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`.
 
@@ -62,6 +67,9 @@ python -m uvicorn app.main:app --reload
 
 The app sends no real email. Read what it sent, including confirmation codes, in the local mailbox at
 http://127.0.0.1:8025.
+
+If your browser does not stay logged in on `http://localhost`, as in Safari, add
+`SECURE_COOKIES=false` to `.env`. It has no effect on a real website.
 
 `docker compose stop` stops both and keeps your interviews. `docker compose down --volumes` deletes the
 data for good.

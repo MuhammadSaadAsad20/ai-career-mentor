@@ -1,4 +1,4 @@
-"""One-time tokens sent by email.
+"""Random tokens, and the one-time ones sent by email.
 
 Only a hash is stored, so somebody who reads the database cannot use the tokens. A fast hash is
 enough because a token is 256 random bits, which cannot be guessed the way a password can.
@@ -18,6 +18,14 @@ from app.models import Account, EmailToken, TokenPurpose
 LIFETIMES = {TokenPurpose.CONFIRM_EMAIL: timedelta(hours=24)}
 
 
+def new_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 def issue_token(db: Session, clock: Clock, account: Account, purpose: TokenPurpose) -> str:
     """Create a token and cancel the account's earlier ones for the same purpose."""
     db.execute(
@@ -25,13 +33,13 @@ def issue_token(db: Session, clock: Clock, account: Account, purpose: TokenPurpo
             EmailToken.account_id == account.id, EmailToken.purpose == purpose
         )
     )
-    token = secrets.token_urlsafe(32)
+    token = new_token()
     now = clock()
     db.add(
         EmailToken(
             account_id=account.id,
             purpose=purpose,
-            token_hash=_hash(token),
+            token_hash=hash_token(token),
             created_at=now,
             expires_at=now + LIFETIMES[purpose],
         )
@@ -42,7 +50,7 @@ def issue_token(db: Session, clock: Clock, account: Account, purpose: TokenPurpo
 def use_token(db: Session, clock: Clock, token: str, purpose: TokenPurpose) -> Account:
     """Mark a token as used and return its account, locked. The caller commits."""
     matching = select(EmailToken).where(
-        EmailToken.token_hash == _hash(token), EmailToken.purpose == purpose
+        EmailToken.token_hash == hash_token(token), EmailToken.purpose == purpose
     )
     found = db.scalar(matching)
     if found is not None:
@@ -57,7 +65,3 @@ def use_token(db: Session, clock: Clock, token: str, purpose: TokenPurpose) -> A
         raise InvalidTokenError("This code is not valid or has expired. Request a new one.")
     found.used_at = clock()
     return account
-
-
-def _hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()

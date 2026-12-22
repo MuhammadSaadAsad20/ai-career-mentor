@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     smtp_port: int = 1025
     email_from: str = "AI Career Mentor <no-reply@localhost>"
 
+    # Browsers send Secure cookies only over HTTPS. Most also allow http://localhost, but Safari
+    # does not. Turning this off has an effect only on this computer: see app/routes/session.py.
+    secure_cookies: bool = True
+
     @field_validator("database_url")
     @classmethod
     def require_postgresql(cls, url: str) -> str:

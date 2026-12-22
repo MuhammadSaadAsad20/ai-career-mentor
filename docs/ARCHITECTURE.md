@@ -9,7 +9,7 @@ app/main.py                   FastAPI app, error responses
    v
 app/routes/                   HTTP only: parse, respond
    v
-app/services/                 interview workflow, scoring, accounts, rate limits
+app/services/                 interview workflow, scoring, accounts, sessions, rate limits
    |                  |
    v                  v
 app/models.py      app/llm.py ------> OpenAI Responses API
@@ -18,6 +18,13 @@ PostgreSQL, changed only through migrations/
 ```
 
 `app/config.py` reads all configuration. `app/clock.py` is the only source of the current time, so tests can control it. `app/emails.py` is the only code that sends email, over SMTP. Emails go out after the response, so a slow mail server delays nobody and the response time does not show whether one was sent. `app/schemas.py` defines what the API accepts and returns.
+
+Every API request passes two checks before its route runs, so a new route cannot forget them:
+
+1. **Origin:** a change requested by another website is refused.
+2. **Session:** the cookie is looked up. If it belongs to a session, every change also needs that session's CSRF token.
+
+A route that needs a login asks for the current session, and gets `401` returned for it otherwise.
 
 ## Target for version 1
 

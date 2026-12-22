@@ -11,13 +11,18 @@ from app.errors import (
     AppError,
     ConflictError,
     CrossOriginError,
+    EmailNotConfirmedError,
+    InvalidCredentialsError,
+    InvalidCSRFTokenError,
     InvalidTokenError,
     LLMError,
     NotFoundError,
+    NotLoggedInError,
     RateLimitedError,
 )
-from app.routes import auth, interviews
+from app.routes import account, auth, interviews
 from app.routes.origin import require_same_origin
+from app.routes.session import find_current_session
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -27,14 +32,23 @@ app = FastAPI(
     version="1.0.0",
 )
 
-api = APIRouter(prefix="/api/v1", dependencies=[Depends(require_same_origin)])
+# These checks run for every endpoint, so a new one cannot forget them.
+api = APIRouter(
+    prefix="/api/v1",
+    dependencies=[Depends(require_same_origin), Depends(find_current_session)],
+)
 api.include_router(auth.router)
+api.include_router(account.router)
 api.include_router(interviews.router)
 app.include_router(api)
 
 STATUS_CODES = {
     InvalidTokenError: 400,
+    InvalidCredentialsError: 401,
+    NotLoggedInError: 401,
     CrossOriginError: 403,
+    EmailNotConfirmedError: 403,
+    InvalidCSRFTokenError: 403,
     NotFoundError: 404,
     ConflictError: 409,
     RateLimitedError: 429,
