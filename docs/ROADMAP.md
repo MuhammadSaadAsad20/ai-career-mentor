@@ -6,7 +6,7 @@ One branch and pull request per milestone. A milestone is done when its tests pa
 
 Technical interviews only, five questions each. Feedback appears after each answer, and answers are final.
 
-### Milestone 1: complete interview workflow (next)
+### Milestone 1: complete interview workflow (done)
 
 - Back up the database.
 - Move to the modular structure in [ARCHITECTURE.md](ARCHITECTURE.md), with central configuration.
@@ -19,7 +19,7 @@ Technical interviews only, five questions each. Feedback appears after each answ
 - Test the whole workflow with a fake LLM.
 - Retire the CLI once the API covers it.
 
-### Milestone 2: accounts and PostgreSQL
+### Milestone 2: accounts and PostgreSQL (next)
 
 - Move to PostgreSQL, with Docker Compose for local use.
 - Email and password (Argon2id), email verification, password reset, and server-side sessions with CSRF protection.

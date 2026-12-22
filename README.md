@@ -2,41 +2,38 @@
 
 [![CI](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml)
 
-**Status: under construction.** The text interview loop works today. Speech and resume features
-are planned and not built.
+**Status: under construction.** The complete text interview workflow works through the API. There is
+no web app and no login yet, so run it only on your own machine. Speech and resume features are
+planned and not built.
 
 A mock-interview engine. It generates role-appropriate questions with an LLM, scores each typed
 answer against a fixed rubric, and returns structured feedback.
 
 ## What works today
 
-- Maps years of experience to a level and question difficulty.
-- Generates five questions for the role and level.
-- In the CLI, scores each answer and returns a validated `AnswerEvaluation`:
+- Suggests a level and difficulty from years of experience. The candidate can pick another difficulty.
+- Generates five technical questions for the role.
+- Scores each answer from 0 to 10 for technical correctness, completeness, relevance, depth and
+  clarity, with strengths, improvements and a model answer.
+- Calculates the overall score in code, from fixed rubric weights.
+- Saves every answer before scoring it, so a failed AI call never loses one and can be retried.
+- Lets an interview be resumed, ended early or cancelled.
 
-  | Field | Type | Meaning |
-  |---|---|---|
-  | `score` | 0 to 10 | Overall score |
-  | `technical_correctness` | 0 to 10 | Is the content right |
-  | `relevance` | 0 to 10 | Does it answer the question asked |
-  | `completeness` | 0 to 10 | Did it cover what it should |
-  | `strengths` | list | What the candidate did well |
-  | `improvements` | list | Specific fixes |
-  | `better_answer` | string | A model answer to compare against |
+## API
 
-- Saves interviews, questions and scored answers to SQLite.
+All paths start with `/api/v1`. Interactive documentation is at `/docs` when the server is running.
 
-## Two entry points
+| Request | Purpose |
+|---|---|
+| `POST /interviews` | Create an interview and its questions |
+| `GET /interviews?limit=20&offset=0` | List interviews, newest first |
+| `GET /interviews/{id}` | View one interview with its answers and feedback |
+| `POST /interviews/{id}/questions/{question_id}/answer` | Submit a final answer and get feedback |
+| `POST /interviews/{id}/questions/{question_id}/evaluation` | Retry a failed evaluation |
+| `POST /interviews/{id}/end` | End early and skip the remaining questions |
+| `POST /interviews/{id}/cancel` | Discard the interview |
 
-- **`main.py`:** the interactive CLI, and the only path that scores answers today.
-- **`app.py`:** a FastAPI service that creates interviews, generates questions and reads saved
-  interviews. It does not score answers yet.
-
-## Design notes
-
-Question generation and evaluation both bind the model's response to a Pydantic schema, so a
-malformed response fails at the boundary. Score fields are bounded with `Field(ge=0, le=10)`, and
-API input is validated before any LLM call is made.
+Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`.
 
 ## Run it
 
@@ -49,7 +46,14 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Add your key to `.env`, then run `python main.py` or `uvicorn app:app --reload`.
+Add your key to `.env`. Then create or update the database, and start the server:
+
+```bash
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload
+```
+
+If you already have a `career_mentor.db`, copy it somewhere safe before running Alembic.
 
 ## Tests
 
@@ -58,8 +62,8 @@ pip install pytest httpx
 python -m pytest tests -q
 ```
 
-The tests cover level mapping, rubric validation and API input validation, with no API key or
-network calls. CI runs them on every push.
+The tests run the whole workflow with a fake LLM and temporary databases. They need no API key and
+make no paid calls. CI runs them on every push.
 
 ## Project docs
 

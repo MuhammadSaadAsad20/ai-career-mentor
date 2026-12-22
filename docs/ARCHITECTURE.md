@@ -5,14 +5,19 @@ Terms such as Level, Rubric and Overall Score are defined in [GLOSSARY.md](../GL
 ## Today
 
 ```
-main.py (CLI) ----+--> interview_engine.py   level and difficulty rules
-                  |
-                  +--> ai_service.py ------> OpenAI Responses API
-                  |
-app.py (FastAPI) -+--> database.py --------> SQLite (career_mentor.db)
+app/main.py                   FastAPI app, error responses
+   v
+app/routes/                   HTTP only: parse, respond
+   v
+app/services/                 interview workflow, scoring, levels
+   |                  |
+   v                  v
+app/models.py      app/llm.py ------> OpenAI Responses API
+   v
+SQLite (career_mentor.db), changed only through migrations/
 ```
 
-Both entry points import all three modules. Only the CLI evaluates answers. Database access and business rules sit directly in the endpoint functions.
+`app/config.py` reads all configuration. `app/schemas.py` defines what the API accepts and returns.
 
 ## Target for version 1
 
@@ -43,6 +48,7 @@ One Docker container serves the API and the built frontend, backed by managed Po
 1. Creating an interview generates and saves its questions together. If generation fails, nothing is saved.
 2. An answer is saved **before** it is evaluated, so an LLM failure cannot lose it.
 3. Evaluation runs in the same request with a strict timeout. If it fails, the answer is left pending and evaluation can be retried.
+   - Ending early while an evaluation is pending skips the unanswered questions but keeps the interview `in_progress` until that evaluation succeeds, so a saved answer is never thrown away.
 4. When every question is evaluated or skipped, the overall score is calculated and the interview completes.
 
 | Status | Meaning |

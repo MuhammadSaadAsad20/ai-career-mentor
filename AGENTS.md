@@ -11,7 +11,8 @@ Read `docs/PROJECT_STATUS.md` for the current checkpoint and known problems, the
 ```bash
 pip install -r requirements.txt pytest httpx
 python -m pytest tests -q
-uvicorn app:app --reload
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload
 ```
 
 ## Rules
