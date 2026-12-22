@@ -61,9 +61,9 @@ python -m pytest tests -q
 The tests cover level mapping, rubric validation and API input validation, with no API key or
 network calls. CI runs them on every push.
 
-## Roadmap
+## Project docs
 
-1. Expose answer scoring through the API.
-2. Whisper transcription for spoken answers, then delivery metrics such as pace and filler words.
-3. Resume and job-description tailoring.
-4. A report that tracks scores across interviews.
+- [Project status](docs/PROJECT_STATUS.md): what is verified, and known problems
+- [Architecture](docs/ARCHITECTURE.md): the design today and the target for version 1
+- [Roadmap](docs/ROADMAP.md): milestones, and what comes after version 1
+- [Glossary](GLOSSARY.md) and [decision records](docs/adr/)
