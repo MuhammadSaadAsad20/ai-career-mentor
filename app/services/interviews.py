@@ -2,9 +2,10 @@
 
 import logging
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.clock import Clock
 from app.errors import ConflictError, LLMError, NotFoundError
 from app.llm import QUESTIONS_PER_INTERVIEW, LLMClient
 from app.models import (
@@ -30,6 +31,7 @@ WITH_QUESTIONS = (
 def create_interview(
     db: Session,
     llm: LLMClient,
+    clock: Clock,
     *,
     candidate_name: str,
     role: str,
@@ -54,6 +56,7 @@ def create_interview(
         difficulty=difficulty,
         status=InterviewStatus.IN_PROGRESS,
         rubric_version=CURRENT_RUBRIC_VERSION,
+        created_at=clock(),
         questions=[
             Question(question_number=number, question_text=text)
             for number, text in enumerate(questions, start=1)
@@ -190,16 +193,11 @@ def _finish_if_done(interview: Interview) -> None:
 
 
 def _lock(db: Session, interview_id: int) -> Interview:
-    """Take the write lock, then read, so two requests cannot act on the same old state.
+    """Lock the interview's row, then read, so two requests cannot act on the same old state.
 
-    An UPDATE that changes nothing is used because SQLite has no SELECT ... FOR UPDATE.
+    A second request waits here until the first one commits, and then sees its changes.
     """
-    db.execute(
-        update(Interview)
-        .where(Interview.id == interview_id)
-        .values(status=Interview.status)
-        .execution_options(synchronize_session=False)
-    )
+    db.execute(select(Interview.id).where(Interview.id == interview_id).with_for_update())
     return get_interview(db, interview_id)
 
 

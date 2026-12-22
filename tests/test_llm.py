@@ -83,6 +83,12 @@ def test_question_generation_sends_the_role_as_data(connect):
     }
 
 
+def test_null_characters_are_removed_from_questions(connect):
+    llm = connect(lambda _: reply(r'{"questions": ["Q\u00001?"]}'))
+    questions = llm.generate_questions(role="Dev", level="Beginner", difficulty="Basic")
+    assert questions == ["Q1?"]
+
+
 def test_retries_are_limited(connect):
     attempts = []
 

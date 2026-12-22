@@ -3,6 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
+from app.clock import Clock, get_clock
 from app.database import get_db
 from app.llm import LLMClient, get_llm
 from app.schemas import (
@@ -22,8 +23,9 @@ router = APIRouter(
 
 Db = Annotated[Session, Depends(get_db)]
 Llm = Annotated[LLMClient, Depends(get_llm)]
-# SQLite cannot hold a larger integer, and would raise instead of finding nothing.
-Id = Annotated[int, Path(ge=1, le=2**63 - 1)]
+Now = Annotated[Clock, Depends(get_clock)]
+# PostgreSQL's integer IDs cannot be larger, and it would raise instead of finding nothing.
+Id = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 NOT_FOUND = {404: {"model": ErrorResponse}}
 CONFLICT = {409: {"model": ErrorResponse}}
@@ -33,8 +35,8 @@ LLM_FAILED = {502: {"model": ErrorResponse}}
 @router.post(
     "", response_model=InterviewDetail, status_code=status.HTTP_201_CREATED, responses=LLM_FAILED
 )
-def create_interview(body: InterviewCreate, db: Db, llm: Llm):
-    return service.create_interview(db, llm, **body.model_dump())
+def create_interview(body: InterviewCreate, db: Db, llm: Llm, clock: Now):
+    return service.create_interview(db, llm, clock, **body.model_dump())
 
 
 @router.get("", response_model=InterviewPage)

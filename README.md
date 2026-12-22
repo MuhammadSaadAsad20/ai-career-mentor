@@ -37,7 +37,7 @@ Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`.
 
 ## Run it
 
-Requires Python 3.11 or newer and an OpenAI API key.
+Requires Python 3.11 or newer, Docker, and an OpenAI API key.
 
 ```bash
 python -m venv venv
@@ -46,24 +46,30 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Add your key to `.env`. Then create or update the database, and start the server:
+Add your key to `.env`. Then start PostgreSQL, create or update the tables, and start the server:
 
 ```bash
+docker compose up -d --wait
 python -m alembic upgrade head
 python -m uvicorn app.main:app --reload
 ```
 
-If you already have a `career_mentor.db`, copy it somewhere safe before running Alembic.
+`docker compose stop` stops PostgreSQL and keeps its data. `docker compose down --volumes` deletes the
+data for good.
+
+Older versions kept interviews in a SQLite file, `career_mentor.db`. This version does not read or
+change it. A command to import it is planned, so keep the file.
 
 ## Tests
 
 ```bash
+docker compose up -d --wait
 pip install pytest httpx
 python -m pytest tests -q
 ```
 
-The tests run the whole workflow with a fake LLM and temporary databases. They need no API key and
-make no paid calls. CI runs them on every push.
+The tests run the whole workflow with a fake LLM, on temporary PostgreSQL databases that they create
+and delete. They never touch your interviews, need no API key and make no paid calls. CI runs them on every push.
 
 ## Project docs
 

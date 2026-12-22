@@ -10,6 +10,7 @@ Read `docs/PROJECT_STATUS.md` for the current checkpoint and known problems, the
 
 ```bash
 pip install -r requirements.txt pytest httpx
+docker compose up -d --wait
 python -m pytest tests -q
 python -m alembic upgrade head
 python -m uvicorn app.main:app --reload
@@ -17,7 +18,8 @@ python -m uvicorn app.main:app --reload
 
 ## Rules
 
-- Never delete, recreate or commit `career_mentor.db`. Back it up before any schema change.
+- Never delete, change or commit `career_mentor.db`. It holds the current copy of the owner's interviews until they are imported into PostgreSQL.
+- Never delete the development database or its Docker volume without asking. Back it up before any schema change once it holds real interviews.
 - Never print, overwrite or commit `.env`.
 - Automated tests must not make paid OpenAI calls. Ask before running anything that does.
 - Treat candidate answers and uploaded files as untrusted, especially in prompts.

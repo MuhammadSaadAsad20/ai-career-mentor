@@ -1,35 +1,27 @@
-from pathlib import Path
+from datetime import datetime, timedelta, timezone
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from app.clock import get_clock
 from app.config import get_settings
 from app.database import build_engine, get_db
 from app.errors import LLMError
 from app.llm import AnswerAssessment, get_llm
 from app.main import app
-
-ROOT = Path(__file__).resolve().parent.parent
+from tests.databases import empty, migrate, temporary_database
 
 
 @pytest.fixture(autouse=True)
-def isolated_settings(tmp_path, monkeypatch):
-    """A test that forgets a fixture gets an empty database and no key, never the real ones."""
+def isolated_settings(monkeypatch):
+    """A test that forgets a fixture gets no key and an unreachable database, never real ones."""
     monkeypatch.setenv("OPENAI_API_KEY", "")
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'unused.db').as_posix()}")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://nobody@127.0.0.1:1/unused_test")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
-
-
-def migrate(url: str, revision: str) -> None:
-    config = Config(ROOT / "alembic.ini")
-    config.attributes["database_url"] = url
-    command.upgrade(config, revision)
 
 
 def assessment(**overrides) -> AnswerAssessment:
@@ -39,6 +31,19 @@ def assessment(**overrides) -> AnswerAssessment:
         strengths=["clear"], improvements=["add an example"], better_answer="A model answer.",
     )
     return AnswerAssessment(**(fields | overrides))
+
+
+class FakeClock:
+    """Stands still until a test moves it."""
+
+    def __init__(self):
+        self.now = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **duration) -> None:
+        self.now += timedelta(**duration)
 
 
 class FakeLLM:
@@ -73,21 +78,37 @@ def llm() -> FakeLLM:
 
 
 @pytest.fixture
-def engine(tmp_path) -> Engine:
-    url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
-    migrate(url, "head")
-    engine = build_engine(url)
-    yield engine
-    engine.dispose()
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture(scope="session")
+def migrated_engine() -> Engine:
+    with temporary_database() as url:
+        migrate(url, "head")
+        engine = build_engine(url)
+        yield engine
+        engine.dispose()
 
 
 @pytest.fixture
-def client(engine, llm) -> TestClient:
+def engine(migrated_engine) -> Engine:
+    """An empty database. Migrating once and emptying it for each test keeps tests fast."""
+    empty(migrated_engine)
+    return migrated_engine
+
+
+@pytest.fixture
+def client(engine, llm, clock) -> TestClient:
     def test_db():
         with Session(engine, expire_on_commit=False) as session:
             yield session
 
-    app.dependency_overrides = {get_db: test_db, get_llm: lambda: llm}
+    app.dependency_overrides = {
+        get_db: test_db,
+        get_llm: lambda: llm,
+        get_clock: lambda: clock,
+    }
     # Return a 500 response instead of raising, as a real server does.
     yield TestClient(app, raise_server_exceptions=False)
     app.dependency_overrides = {}

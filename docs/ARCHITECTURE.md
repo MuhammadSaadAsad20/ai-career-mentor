@@ -14,10 +14,10 @@ app/services/                 interview workflow, scoring, levels
    v                  v
 app/models.py      app/llm.py ------> OpenAI Responses API
    v
-SQLite (career_mentor.db), changed only through migrations/
+PostgreSQL, changed only through migrations/
 ```
 
-`app/config.py` reads all configuration. `app/schemas.py` defines what the API accepts and returns.
+`app/config.py` reads all configuration. `app/clock.py` is the only source of the current time, so tests can control it. `app/schemas.py` defines what the API accepts and returns.
 
 ## Target for version 1
 

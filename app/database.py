@@ -1,24 +1,22 @@
 from collections.abc import Iterator
 from functools import lru_cache
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 
 
 def build_engine(url: str) -> Engine:
-    # hide_parameters keeps answers and names out of database error messages, and so out of logs.
-    engine = create_engine(url, hide_parameters=True)
-
-    if engine.dialect.name == "sqlite":
-
-        @event.listens_for(engine, "connect")
-        def enforce_foreign_keys(connection, _record):
-            # SQLite ignores foreign keys unless asked, separately for every connection.
-            connection.execute("PRAGMA foreign_keys = ON")
-
-    return engine
+    return create_engine(
+        url,
+        # Keeps answers and names out of database error messages, and so out of logs.
+        hide_parameters=True,
+        # Replaces connections that died while idle, for example when PostgreSQL restarted.
+        pool_pre_ping=True,
+        # PostgreSQL returns times in the connection's time zone. Always use UTC.
+        connect_args={"options": "-c timezone=UTC"},
+    )
 
 
 @lru_cache

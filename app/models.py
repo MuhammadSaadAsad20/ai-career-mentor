@@ -1,11 +1,10 @@
 """Database tables. Every change here needs an Alembic migration."""
 
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import StrEnum
 
 from sqlalchemy import JSON, DateTime, ForeignKey, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from sqlalchemy.types import TypeDecorator
 
 
 class Level(StrEnum):
@@ -24,19 +23,6 @@ class InterviewStatus(StrEnum):
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
-
-
-class UTCDateTime(TypeDecorator):
-    """SQLite drops time zones, so store UTC and put the zone back when reading."""
-
-    impl = DateTime
-    cache_ok = True
-
-    def process_bind_param(self, value: datetime | None, dialect):
-        return value.astimezone(timezone.utc).replace(tzinfo=None) if value else None
-
-    def process_result_value(self, value: datetime | None, dialect):
-        return value.replace(tzinfo=timezone.utc) if value else None
 
 
 class Base(DeclarativeBase):
@@ -59,9 +45,7 @@ class Interview(Base):
     overall_score: Mapped[float | None]
     # Kept apart from overall_score so the two can never be compared or averaged by accident.
     legacy_score: Mapped[float | None]
-    created_at: Mapped[datetime] = mapped_column(
-        UTCDateTime, default=lambda: datetime.now(timezone.utc)
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
     questions: Mapped[list["Question"]] = relationship(
         back_populates="interview",

@@ -4,7 +4,9 @@ Last verified: 2026-12-22. Update this file at the end of each milestone. Only l
 
 ## Checkpoint
 
-Milestone 1 is built: the complete interview workflow runs through the API. **Next: Milestone 2** in [ROADMAP.md](ROADMAP.md).
+Milestone 1 is merged. **Milestone 2 is in progress** on one branch, following the spec and tickets in GitHub Issues (#3). Done so far: the interview workflow runs on PostgreSQL (#4).
+
+PostgreSQL starts empty. The four existing interviews are still in SQLite until they are imported (#15 and #16).
 
 ## Working
 
@@ -13,9 +15,10 @@ Milestone 1 is built: the complete interview workflow runs through the API. **Ne
 | Create, list, view, answer, retry, end early and cancel, under `/api/v1` | Automated tests, and by hand on a running server with a stand-in for OpenAI |
 | Rubric version 1, with the overall score calculated in code | Automated tests |
 | Answers survive an LLM failure or a crash during evaluation | Automated tests |
+| The whole workflow on PostgreSQL 18 | Automated tests, and by hand on a running server with a stand-in for OpenAI |
 | Overlapping requests: double submission, cancelling or ending during an evaluation | Automated tests, and simultaneous requests to a running server |
 | Timeouts, limited retries, and logs without candidate text | Automated tests against a fake network |
-| Migration of the four existing interviews | Automated tests, then every field compared with the backup after migrating the real database |
+| Migration of the four existing interviews to the Milestone 1 schema | Automated tests, then every field compared with the backup after migrating the real database |
 
 ## Not verified
 
@@ -29,7 +32,7 @@ Milestone 1 is built: the complete interview workflow runs through the API. **Ne
 
 ## Existing data
 
-Never delete or recreate `career_mentor.db`; back it up before any schema change. Its four interviews must survive every migration:
+Never delete or change `career_mentor.db`. The app no longer uses it, but it holds the current copy of four interviews that must survive the import:
 
 - Interviews 1 and 3 are early database tests with a legacy score but no questions. They are not corrupt.
 - Interview 2 is a real, complete interview with a legacy score.

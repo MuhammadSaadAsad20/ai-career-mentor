@@ -4,10 +4,10 @@ import json
 import logging
 import time
 from functools import lru_cache
-from typing import Literal, Protocol, TypeVar
+from typing import Annotated, Literal, Protocol, TypeVar
 
 from openai import OpenAI, OpenAIError
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, Field, ValidationError
 
 from app.config import Settings, get_settings
 from app.errors import LLMError
@@ -17,8 +17,12 @@ logger = logging.getLogger(__name__)
 QUESTIONS_PER_INTERVIEW = 5
 
 
+# PostgreSQL cannot store null characters. Losing one is better than losing the whole result.
+LLMText = Annotated[str, AfterValidator(lambda text: text.replace("\x00", ""))]
+
+
 class GeneratedQuestions(BaseModel):
-    questions: list[str]
+    questions: list[LLMText]
 
 
 class AnswerAssessment(BaseModel):
@@ -30,9 +34,9 @@ class AnswerAssessment(BaseModel):
     depth: int = Field(ge=0, le=10)
     clarity: int = Field(ge=0, le=10)
     evaluator_certainty: Literal["low", "medium", "high"]
-    strengths: list[str]
-    improvements: list[str]
-    better_answer: str
+    strengths: list[LLMText]
+    improvements: list[LLMText]
+    better_answer: LLMText
 
 
 class LLMClient(Protocol):
