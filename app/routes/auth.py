@@ -17,6 +17,7 @@ from app.schemas import (
     ErrorResponse,
     LogIn,
     Message,
+    PasswordReset,
     SignUp,
     TokenRequest,
 )
@@ -88,6 +89,33 @@ def resend_verification(body: EmailRequest, db: Db, clock: Now, queue_email: Ema
     """
     service.resend_confirmation(db, clock, queue_email, email=body.email)
     return Message(message="If this address is waiting for confirmation, an email is on its way.")
+
+
+@router.post(
+    "/forgot-password",
+    response_model=Message,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=RATE_LIMITED,
+)
+def forgot_password(body: EmailRequest, db: Db, clock: Now, queue_email: Emails):
+    """Email a code for choosing a new password, which cancels the earlier one.
+
+    The response is the same if the address has no account.
+    """
+    service.request_password_reset(db, clock, queue_email, email=body.email)
+    return Message(message="If this address has an account, an email is on its way.")
+
+
+@router.post("/reset-password", response_model=Message, responses={400: {"model": ErrorResponse}})
+def reset_password(body: PasswordReset, db: Db, clock: Now):
+    """Choose a new password with the code from the email. This logs out every device."""
+    service.reset_password(
+        db,
+        clock,
+        token=body.token.get_secret_value(),
+        password=body.password.get_secret_value(),
+    )
+    return Message(message="Your password is changed. Log in with the new one.")
 
 
 @router.post(

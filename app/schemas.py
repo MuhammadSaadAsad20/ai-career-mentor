@@ -77,6 +77,10 @@ class TokenRequest(RequestBody):
     token: SecretStr = Field(max_length=200, description="The code from the email")
 
 
+class PasswordReset(TokenRequest):
+    password: NewPassword = Field(description="The new password, 12 to 128 characters")
+
+
 class Message(BaseModel):
     message: str
 

@@ -37,6 +37,7 @@ class InterviewStatus(StrEnum):
 
 class TokenPurpose(StrEnum):
     CONFIRM_EMAIL = "confirm_email"
+    RESET_PASSWORD = "reset_password"
 
 
 class Base(DeclarativeBase):

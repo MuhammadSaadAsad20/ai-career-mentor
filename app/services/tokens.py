@@ -15,7 +15,10 @@ from app.clock import Clock
 from app.errors import InvalidTokenError
 from app.models import Account, EmailToken, TokenPurpose
 
-LIFETIMES = {TokenPurpose.CONFIRM_EMAIL: timedelta(hours=24)}
+LIFETIMES = {
+    TokenPurpose.CONFIRM_EMAIL: timedelta(hours=24),
+    TokenPurpose.RESET_PASSWORD: timedelta(hours=1),
+}
 
 
 def new_token() -> str:

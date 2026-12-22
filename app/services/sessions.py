@@ -113,6 +113,11 @@ def find_session(db: Session, clock: Clock, token: str) -> LoginSession | None:
     return session
 
 
+def end_all_sessions(db: Session, account: Account) -> None:
+    """The caller commits. Lock the account first, so that no login can finish in between."""
+    db.execute(delete(LoginSession).where(LoginSession.account_id == account.id))
+
+
 def log_out(db: Session, session: LoginSession) -> None:
     db.execute(delete(LoginSession).where(LoginSession.id == session.id))
     db.commit()

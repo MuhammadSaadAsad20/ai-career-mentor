@@ -18,7 +18,7 @@ answer against a fixed rubric, and returns structured feedback.
 - Calculates the overall score in code, from fixed rubric weights.
 - Saves every answer before scoring it, so a failed AI call never loses one and can be retried.
 - Lets an interview be resumed, ended early or cancelled.
-- Lets people sign up, confirm their email address, log in and log out.
+- Lets people sign up, confirm their email address, log in, log out and reset a forgotten password.
 - Keeps each interview private to the account that created it.
 
 ## API
@@ -30,6 +30,8 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `POST /auth/signup` | Create an account and email a confirmation code |
 | `POST /auth/verify-email` | Confirm the address with that code |
 | `POST /auth/resend-verification` | Email another code |
+| `POST /auth/forgot-password` | Email a code for choosing a new password |
+| `POST /auth/reset-password` | Choose a new password with that code, which logs out every device |
 | `POST /auth/login` | Log in, which sets a session cookie |
 | `POST /auth/logout` | Log out of this browser |
 | `GET /account` | View the logged-in account and its CSRF token |
