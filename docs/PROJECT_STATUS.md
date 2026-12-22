@@ -4,51 +4,35 @@ Last verified: 2026-12-22. Update this file at the end of each milestone. Only l
 
 ## Checkpoint
 
-The plan is agreed and written down. **Next: Milestone 1** in [ROADMAP.md](ROADMAP.md). No application code has changed since the audit.
-
-Before Milestone 1, the working copy must be moved out of OneDrive, which can sync `.env` and lock or corrupt a live SQLite file.
+Milestone 1 is built: the complete interview workflow runs through the API. **Next: Milestone 2** in [ROADMAP.md](ROADMAP.md).
 
 ## Working
 
 | Feature | How it was verified |
 |---|---|
-| Level and difficulty mapping | Automated tests |
-| `GET /health`, request validation on `POST /interviews` | Automated tests |
-| `POST /interviews`, `GET /interviews/{id}` | Run by hand with a mocked LLM and a temporary database |
-| `GET /interviews` | Run by hand against a copy of the real database |
-| SQLite database | Integrity check passed: 4 interviews, 10 questions, 5 answers |
-| Configured model `gpt-5.6-luna` | Listed in OpenAI's documentation with structured output support |
+| Create, list, view, answer, retry, end early and cancel, under `/api/v1` | Automated tests, and by hand on a running server with a stand-in for OpenAI |
+| Rubric version 1, with the overall score calculated in code | Automated tests |
+| Answers survive an LLM failure or a crash during evaluation | Automated tests |
+| Overlapping requests: double submission, cancelling or ending during an evaluation | Automated tests, and simultaneous requests to a running server |
+| Timeouts, limited retries, and logs without candidate text | Automated tests against a fake network |
+| Migration of the four existing interviews | Automated tests, then every field compared with the backup after migrating the real database |
 
 ## Not verified
 
-- Live OpenAI calls, for generation or evaluation.
-- The CLI (`main.py`) from start to finish.
+- Live OpenAI calls, for generation or evaluation. The prompts and the output format have not been tried on the real model.
+- How well the prompt resists injection in practice. Tests prove only that candidate text is kept out of the instructions.
 
 ## Known problems
 
-To fix in Milestone 1:
-
-- `POST /interviews` accepts a whitespace-only name.
-- It saves an interview even when the LLM returns no questions.
-- An empty LLM result is reported as "Unable to save the interview".
-- Unanswered interviews are stored with a score of 0.0.
-- The API cannot accept answers and does not return question IDs.
-- SQLite foreign keys are not enforced, and a question can have more than one answer row.
-- Candidate text is placed directly in the evaluation prompt, so it is open to prompt injection.
-- The LLM returns an overall score that can disagree with its category scores.
-- `database.py` creates tables and prints when imported, so running the tests touches the real database file.
-- The model name is hardcoded twice, and no request timeout is set.
-- `datetime.utcnow()` is deprecated.
-
-To fix later:
-
 - No authentication: anyone who can reach the API can read every interview and spend OpenAI credit (Milestone 2). Do not deploy before then.
-- The CLI saves only at the end, so a crash loses all answers. It will be retired, not fixed.
+- Retrying the same pending evaluation several times at once makes several paid calls, though only one result is saved. The usage limits in Milestone 2 should cover this.
 
 ## Existing data
 
 Never delete or recreate `career_mentor.db`; back it up before any schema change. Its four interviews must survive every migration:
 
-- Interviews 1 and 3 are early database tests with a score but no questions. They are not corrupt.
-- Interview 2 is a real, complete interview.
-- Interview 4 has questions but no answers. Its 0.0 is a placeholder, not a score.
+- Interviews 1 and 3 are early database tests with a legacy score but no questions. They are not corrupt.
+- Interview 2 is a real, complete interview with a legacy score.
+- Interview 4 is `in_progress`: it has questions, no answers and no score. It can be resumed.
+
+The copy from before Milestone 1 is `backups/career_mentor-2026-12-22-before-milestone-1.db`. It is not in Git. Code from before Milestone 1 needs that copy, because it cannot read the migrated database.
