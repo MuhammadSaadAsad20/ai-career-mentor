@@ -1,0 +1,64 @@
+# Architecture
+
+Terms such as Level, Rubric and Overall Score are defined in [GLOSSARY.md](../GLOSSARY.md). Reasons for the less obvious choices are in [adr/](adr/).
+
+## Today
+
+```
+main.py (CLI) ----+--> interview_engine.py   level and difficulty rules
+                  |
+                  +--> ai_service.py ------> OpenAI Responses API
+                  |
+app.py (FastAPI) -+--> database.py --------> SQLite (career_mentor.db)
+```
+
+Both entry points import all three modules. Only the CLI evaluates answers. Database access and business rules sit directly in the endpoint functions.
+
+## Target for version 1
+
+```
+React + TypeScript
+        |  same origin, session cookie
+        v
+FastAPI routes (/api/v1)     HTTP only: parse, authorise, respond
+        v
+Services                     interview workflow, scoring, limits
+   |            |
+   v            v
+Database     LLM client      the only code that knows about OpenAI
+```
+
+One Docker container serves the API and the built frontend, backed by managed PostgreSQL.
+
+### Rules
+
+- Routes contain no business logic, and services know nothing about HTTP.
+- Tests replace the LLM client with a fake. Automated tests never make paid calls.
+- Configuration, including the model name, comes from environment variables in one place.
+- Schema changes go through Alembic migrations.
+- Add infrastructure only for a present need. There is no Redis or job queue in version 1.
+
+### Interview workflow
+
+1. Creating an interview generates and saves its questions together. If generation fails, nothing is saved.
+2. An answer is saved **before** it is evaluated, so an LLM failure cannot lose it.
+3. Evaluation runs in the same request with a strict timeout. If it fails, the answer is left pending and evaluation can be retried.
+4. When every question is evaluated or skipped, the overall score is calculated and the interview completes.
+
+| Status | Meaning |
+|---|---|
+| `in_progress` | Some question still needs an answer or evaluation. No score. |
+| `completed` | Every question is evaluated or skipped, with at least one evaluated. Has a score. |
+| `cancelled` | Discarded, or ended early with nothing evaluated. No score. |
+
+### Rubric version 1
+
+| Category | Weight |
+|---|---|
+| Technical correctness | 35% |
+| Completeness | 20% |
+| Relevance | 15% |
+| Depth, including practical application | 15% |
+| Clarity, including communication | 15% |
+
+The LLM scores each category from 0 to 10, and code calculates the overall score. The interview's score is the average over evaluated questions. Evaluator certainty is reported but not scored.
