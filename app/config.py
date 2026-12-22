@@ -27,6 +27,11 @@ class Settings(BaseSettings):
         "postgresql+psycopg://career_mentor:career_mentor@127.0.0.1:5432/career_mentor"
     )
 
+    # The defaults match the local mailbox in compose.yaml, which never delivers anything.
+    smtp_host: str = "127.0.0.1"
+    smtp_port: int = 1025
+    email_from: str = "AI Career Mentor <no-reply@localhost>"
+
     @field_validator("database_url")
     @classmethod
     def require_postgresql(cls, url: str) -> str:

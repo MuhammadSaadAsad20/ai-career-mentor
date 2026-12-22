@@ -7,7 +7,9 @@ from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
+    EmailStr,
     Field,
+    SecretStr,
     StringConstraints,
     computed_field,
 )
@@ -31,6 +33,42 @@ AnswerText = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000),
     AfterValidator(reject_null_characters),
 ]
+
+
+def check_password_length(password: SecretStr) -> SecretStr:
+    if not 12 <= len(password.get_secret_value()) <= 128:
+        raise ValueError("Password must be 12 to 128 characters long")
+    return password
+
+
+def normalise_email(email: str) -> str:
+    # Not every mail server accepts other characters, and lowercasing them is ambiguous.
+    if not email.isascii():
+        raise ValueError("Email address must use only unaccented English letters")
+    # Lowercase, so that one address cannot have two accounts.
+    return email.lower()
+
+
+EmailAddress = Annotated[EmailStr, AfterValidator(normalise_email)]
+NewPassword = Annotated[SecretStr, AfterValidator(check_password_length)]
+
+
+class SignUp(BaseModel):
+    name: ShortText
+    email: EmailAddress
+    password: NewPassword = Field(description="12 to 128 characters")
+
+
+class EmailRequest(BaseModel):
+    email: EmailAddress
+
+
+class TokenRequest(BaseModel):
+    token: SecretStr = Field(max_length=200, description="The code from the email")
+
+
+class Message(BaseModel):
+    message: str
 
 
 class InterviewCreate(BaseModel):
@@ -114,6 +152,7 @@ class ErrorBody(BaseModel):
     code: str
     message: str
     details: list[dict] | None = None
+    retry_at: datetime | None = Field(default=None, description="When to try again")
 
 
 class ErrorResponse(BaseModel):

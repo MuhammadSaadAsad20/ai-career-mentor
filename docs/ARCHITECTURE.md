@@ -9,7 +9,7 @@ app/main.py                   FastAPI app, error responses
    v
 app/routes/                   HTTP only: parse, respond
    v
-app/services/                 interview workflow, scoring, levels
+app/services/                 interview workflow, scoring, accounts, rate limits
    |                  |
    v                  v
 app/models.py      app/llm.py ------> OpenAI Responses API
@@ -17,7 +17,7 @@ app/models.py      app/llm.py ------> OpenAI Responses API
 PostgreSQL, changed only through migrations/
 ```
 
-`app/config.py` reads all configuration. `app/clock.py` is the only source of the current time, so tests can control it. `app/schemas.py` defines what the API accepts and returns.
+`app/config.py` reads all configuration. `app/clock.py` is the only source of the current time, so tests can control it. `app/emails.py` is the only code that sends email, over SMTP. Emails go out after the response, so a slow mail server delays nobody and the response time does not show whether one was sent. `app/schemas.py` defines what the API accepts and returns.
 
 ## Target for version 1
 

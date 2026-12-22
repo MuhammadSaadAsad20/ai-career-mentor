@@ -1,11 +1,8 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Query, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Path, Query, status
 
-from app.clock import Clock, get_clock
-from app.database import get_db
-from app.llm import LLMClient, get_llm
+from app.routes.dependencies import Db, Llm, Now
 from app.schemas import (
     AnswerCreate,
     ErrorResponse,
@@ -21,9 +18,6 @@ router = APIRouter(
     responses={422: {"model": ErrorResponse}},
 )
 
-Db = Annotated[Session, Depends(get_db)]
-Llm = Annotated[LLMClient, Depends(get_llm)]
-Now = Annotated[Clock, Depends(get_clock)]
 # PostgreSQL's integer IDs cannot be larger, and it would raise instead of finding nothing.
 Id = Annotated[int, Path(ge=1, le=2**31 - 1)]
 

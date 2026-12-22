@@ -1,0 +1,120 @@
+"""Signing up and confirming an email address.
+
+Whether an address has an account is private. Every function here that takes an address therefore
+answers the same way for any address, and only the email that arrives differs.
+"""
+
+from datetime import timedelta
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.clock import Clock
+from app.emails import Email, QueueEmail
+from app.models import Account, TokenPurpose
+from app.services.passwords import hash_password
+from app.services.rate_limits import count_or_refuse
+from app.services.tokens import issue_token, use_token
+
+EMAILS_PER_ADDRESS = 3
+EMAILS_WINDOW = timedelta(hours=1)
+
+
+def sign_up(
+    db: Session, clock: Clock, queue_email: QueueEmail, *, name: str, email: str, password: str
+) -> None:
+    # Hashing is slow, so do it before taking a lock, and for every address, so that the
+    # response time does not reveal which ones have an account.
+    password_hash = hash_password(password)
+    account = _find_account_for_email(db, clock, email)
+
+    if account is not None and account.confirmed_at is not None:
+        db.commit()
+        queue_email(_already_registered(email))
+        return
+
+    if account is None:
+        account = Account(email=email)
+        db.add(account)
+    # Replace the details of an unconfirmed account. Otherwise a stranger could register
+    # someone's address and keep a password that works once the real owner confirms it.
+    account.name = name
+    account.password_hash = password_hash
+    account.created_at = clock()
+    db.flush()
+    _send_confirmation(db, clock, queue_email, account)
+
+
+def resend_confirmation(db: Session, clock: Clock, queue_email: QueueEmail, *, email: str) -> None:
+    account = _find_account_for_email(db, clock, email)
+    if account is not None and account.confirmed_at is None:
+        _send_confirmation(db, clock, queue_email, account)
+    else:
+        db.commit()
+
+
+def confirm_email(db: Session, clock: Clock, *, token: str) -> None:
+    account = use_token(db, clock, token, TokenPurpose.CONFIRM_EMAIL)
+    account.confirmed_at = clock()
+    db.commit()
+
+
+def _find_account_for_email(db: Session, clock: Clock, email: str) -> Account | None:
+    """Count one email towards the address's limit, and lock its account if there is one.
+
+    The count includes addresses without an account, so reaching the limit reveals nothing.
+    """
+    count_or_refuse(
+        db,
+        clock,
+        action="email",
+        key=email,
+        limit=EMAILS_PER_ADDRESS,
+        window=EMAILS_WINDOW,
+    )
+    return db.scalar(select(Account).where(Account.email == email).with_for_update())
+
+
+def _send_confirmation(
+    db: Session, clock: Clock, queue_email: QueueEmail, account: Account
+) -> None:
+    token = issue_token(db, clock, account, TokenPurpose.CONFIRM_EMAIL)
+    # Commit first: the token must exist before anybody can receive it.
+    db.commit()
+    queue_email(_confirmation(account.email, token))
+
+
+# The emails leave out the name. Anybody can type a stranger's address at sign-up, and a name
+# such as "Win a prize at evil.example" would turn our email into their advert.
+
+
+def _confirmation(to: str, token: str) -> Email:
+    return Email(
+        to=to,
+        subject="Confirm your email address",
+        body=f"""\
+Someone used this address to sign up for AI Career Mentor.
+
+If it was you, confirm your address with this code:
+
+{token}
+
+The code works once and expires in 24 hours.
+
+If it was not you, ignore this email. Without the code, the account cannot be used.
+""",
+    )
+
+
+def _already_registered(to: str) -> Email:
+    return Email(
+        to=to,
+        subject="You already have an account",
+        body="""\
+Someone used this address to sign up for AI Career Mentor, but it already has an account.
+
+If it was you, log in with your existing password.
+
+If it was not you, ignore this email. Nothing has changed.
+""",
+    )

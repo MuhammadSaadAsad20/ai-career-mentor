@@ -2,13 +2,22 @@
 
 import logging
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from app.errors import AppError, ConflictError, LLMError, NotFoundError
-from app.routes import interviews
+from app.errors import (
+    AppError,
+    ConflictError,
+    CrossOriginError,
+    InvalidTokenError,
+    LLMError,
+    NotFoundError,
+    RateLimitedError,
+)
+from app.routes import auth, interviews
+from app.routes.origin import require_same_origin
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -17,34 +26,49 @@ app = FastAPI(
     description="Practise job interviews and get AI-assisted feedback.",
     version="1.0.0",
 )
-app.include_router(interviews.router, prefix="/api/v1")
 
-STATUS_CODES = {NotFoundError: 404, ConflictError: 409, LLMError: 502}
+api = APIRouter(prefix="/api/v1", dependencies=[Depends(require_same_origin)])
+api.include_router(auth.router)
+api.include_router(interviews.router)
+app.include_router(api)
+
+STATUS_CODES = {
+    InvalidTokenError: 400,
+    CrossOriginError: 403,
+    NotFoundError: 404,
+    ConflictError: 409,
+    RateLimitedError: 429,
+    LLMError: 502,
+}
 
 
 def error_response(
     status_code: int,
     code: str,
     message: str,
-    details: list[dict] | None = None,
     headers: dict[str, str] | None = None,
+    **extra,
 ) -> JSONResponse:
-    error: dict = {"code": code, "message": message}
-    if details:
-        error["details"] = details
+    error = {"code": code, "message": message, **extra}
     return JSONResponse({"error": error}, status_code=status_code, headers=headers)
 
 
 @app.exception_handler(AppError)
 def handle_app_error(_request: Request, exc: AppError) -> JSONResponse:
-    return error_response(STATUS_CODES[type(exc)], exc.code, exc.message)
+    extra = {}
+    if isinstance(exc, RateLimitedError):
+        extra["retry_at"] = exc.retry_at.isoformat().replace("+00:00", "Z")
+    return error_response(STATUS_CODES[type(exc)], exc.code, exc.message, **extra)
 
 
 @app.exception_handler(RequestValidationError)
 def handle_invalid_request(_request: Request, exc: RequestValidationError) -> JSONResponse:
     # Leave out pydantic's "input" field, which would echo the candidate's text back.
-    details = [{"field": list(error["loc"]), "message": error["msg"]} for error in exc.errors()]
-    return error_response(422, "invalid_request", "The request is not valid.", details)
+    details = [
+        {"field": list(error["loc"]), "message": error["msg"].removeprefix("Value error, ")}
+        for error in exc.errors()
+    ]
+    return error_response(422, "invalid_request", "The request is not valid.", details=details)
 
 
 @app.exception_handler(HTTPException)

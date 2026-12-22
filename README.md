@@ -18,6 +18,8 @@ answer against a fixed rubric, and returns structured feedback.
 - Calculates the overall score in code, from fixed rubric weights.
 - Saves every answer before scoring it, so a failed AI call never loses one and can be retried.
 - Lets an interview be resumed, ended early or cancelled.
+- Lets people sign up and confirm their email address. Logging in is not built yet, so interviews are
+  not tied to an account.
 
 ## API
 
@@ -25,6 +27,9 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 
 | Request | Purpose |
 |---|---|
+| `POST /auth/signup` | Create an account and email a confirmation code |
+| `POST /auth/verify-email` | Confirm the address with that code |
+| `POST /auth/resend-verification` | Email another code |
 | `POST /interviews` | Create an interview and its questions |
 | `GET /interviews?limit=20&offset=0` | List interviews, newest first |
 | `GET /interviews/{id}` | View one interview with its answers and feedback |
@@ -46,7 +51,8 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Add your key to `.env`. Then start PostgreSQL, create or update the tables, and start the server:
+Add your key to `.env`. Then start PostgreSQL and the local mailbox, create or update the tables, and
+start the server:
 
 ```bash
 docker compose up -d --wait
@@ -54,7 +60,10 @@ python -m alembic upgrade head
 python -m uvicorn app.main:app --reload
 ```
 
-`docker compose stop` stops PostgreSQL and keeps its data. `docker compose down --volumes` deletes the
+The app sends no real email. Read what it sent, including confirmation codes, in the local mailbox at
+http://127.0.0.1:8025.
+
+`docker compose stop` stops both and keeps your interviews. `docker compose down --volumes` deletes the
 data for good.
 
 Older versions kept interviews in a SQLite file, `career_mentor.db`. This version does not read or

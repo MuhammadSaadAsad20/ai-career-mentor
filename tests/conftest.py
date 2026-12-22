@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.clock import get_clock
 from app.config import get_settings
 from app.database import build_engine, get_db
+from app.emails import Email, get_email_sender
 from app.errors import LLMError
 from app.llm import AnswerAssessment, get_llm
 from app.main import app
@@ -16,9 +17,11 @@ from tests.databases import empty, migrate, temporary_database
 
 @pytest.fixture(autouse=True)
 def isolated_settings(monkeypatch):
-    """A test that forgets a fixture gets no key and an unreachable database, never real ones."""
+    """A test that forgets a fixture gets no key and an unreachable services, never real ones."""
     monkeypatch.setenv("OPENAI_API_KEY", "")
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://nobody@127.0.0.1:1/unused_test")
+    monkeypatch.setenv("SMTP_HOST", "127.0.0.1")
+    monkeypatch.setenv("SMTP_PORT", "1")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
@@ -72,6 +75,24 @@ class FakeLLM:
         return self.assessment
 
 
+class FakeMailbox:
+    """Keeps emails instead of sending them. Set `fail` to simulate an outage."""
+
+    def __init__(self):
+        self.fail = False
+        self.emails: list[Email] = []
+
+    def send(self, email: Email) -> None:
+        if self.fail:
+            raise ConnectionRefusedError(f"could not deliver to {email.to}: {email.body}")
+        self.emails.append(email)
+
+
+@pytest.fixture
+def mailbox() -> FakeMailbox:
+    return FakeMailbox()
+
+
 @pytest.fixture
 def llm() -> FakeLLM:
     return FakeLLM()
@@ -99,7 +120,7 @@ def engine(migrated_engine) -> Engine:
 
 
 @pytest.fixture
-def client(engine, llm, clock) -> TestClient:
+def client(engine, llm, clock, mailbox) -> TestClient:
     def test_db():
         with Session(engine, expire_on_commit=False) as session:
             yield session
@@ -108,6 +129,7 @@ def client(engine, llm, clock) -> TestClient:
         get_db: test_db,
         get_llm: lambda: llm,
         get_clock: lambda: clock,
+        get_email_sender: lambda: mailbox,
     }
     # Return a 500 response instead of raising, as a real server does.
     yield TestClient(app, raise_server_exceptions=False)
