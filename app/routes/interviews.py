@@ -113,3 +113,9 @@ def end_interview(interview_id: Id, owner: CurrentAccount, db: Db):
 def cancel_interview(interview_id: Id, owner: CurrentAccount, db: Db):
     """Discard the interview. It will have no score."""
     return service.cancel_interview(db, owner, interview_id)
+
+
+@router.delete("/{interview_id}", status_code=status.HTTP_204_NO_CONTENT, responses=NOT_FOUND)
+def delete_interview(interview_id: Id, owner: CurrentAccount, db: Db):
+    """Delete the interview for good, with its answers and feedback. Works in any status."""
+    service.delete_interview(db, owner, interview_id)

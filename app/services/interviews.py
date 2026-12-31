@@ -159,6 +159,16 @@ def cancel_interview(db: Session, owner: Account, interview_id: int) -> Intervie
     return interview
 
 
+def delete_interview(db: Session, owner: Account, interview_id: int) -> None:
+    """Delete the interview for good, with its questions, answers and evaluations.
+
+    An evaluation that is still running finds the interview gone, and its result is discarded.
+    """
+    # Locked, so that no answer or evaluation can be added while it is being deleted.
+    db.delete(_lock(db, owner, interview_id))
+    db.commit()
+
+
 def _evaluate(
     db: Session, llm: LLMClient, owner: Account, interview: Interview, question: Question
 ) -> None:
@@ -170,6 +180,7 @@ def _evaluate(
     )
 
     # The interview may have been ended, cancelled or evaluated by another request meanwhile.
+    # If it was deleted, this raises NotFoundError.
     interview = _lock(db, owner, interview.id)
     if interview.status != InterviewStatus.IN_PROGRESS:
         db.rollback()

@@ -17,7 +17,7 @@ answer against a fixed rubric, and returns structured feedback.
   clarity, with strengths, improvements and a model answer.
 - Calculates the overall score in code, from fixed rubric weights.
 - Saves every answer before scoring it, so a failed AI call never loses one and can be retried.
-- Lets an interview be resumed, ended early or cancelled.
+- Lets an interview be resumed, ended early, cancelled or deleted for good.
 - Lets people sign up, confirm their email address, log in, log out and reset a forgotten password.
 - Keeps each interview private to the account that created it.
 
@@ -41,9 +41,10 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `POST /interviews/{id}/questions/{question_id}/answer` | Submit a final answer and get feedback |
 | `POST /interviews/{id}/questions/{question_id}/evaluation` | Retry a failed evaluation |
 | `POST /interviews/{id}/end` | End early and skip the remaining questions |
-| `POST /interviews/{id}/cancel` | Discard the interview |
+| `POST /interviews/{id}/cancel` | Discard the interview, but keep it in the list |
+| `DELETE /interviews/{id}` | Delete the interview and everything in it for good |
 
-Interviews need a login. While logged in, send the CSRF token from `GET /account` as the `X-CSRF-Token` header with every `POST`.
+Interviews need a login. While logged in, send the CSRF token from `GET /account` as the `X-CSRF-Token` header with every `POST` and `DELETE`.
 
 Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`.
 
