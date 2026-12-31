@@ -61,6 +61,7 @@ def test_candidate_text_is_sent_as_data_not_instructions(connect):
     assert evaluate(connect(handler), INJECTION).output == assessment()
     body = json.loads(requests[0].content)
     assert body["model"] == "gpt-5.6-luna"
+    assert body["store"] is False  # As the privacy page says.
     assert INJECTION not in body["instructions"]
     assert json.loads(body["input"])["answer"] == INJECTION
     assert requests[0].extensions["timeout"]["read"] == 7

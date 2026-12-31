@@ -24,6 +24,8 @@ export function createQueryClient(): QueryClient {
 
 export const useAccount = () => useQuery({ queryKey: ["account"], queryFn: api.account });
 
+export const useSite = () => useQuery({ queryKey: ["site"], queryFn: api.site, staleTime: Infinity });
+
 export const PAGE_SIZE = 20;
 export const useInterviews = (page: number, filters: Filters) =>
   useQuery({

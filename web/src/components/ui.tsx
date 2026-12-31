@@ -79,6 +79,16 @@ export function Field({
   );
 }
 
+/** One row of a panel, with its heading at the side. */
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-x-10 gap-y-3 p-5 sm:grid-cols-[14rem_1fr] sm:p-8">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      <div className="grid max-w-prose justify-items-start gap-4">{children}</div>
+    </section>
+  );
+}
+
 /** Announced by screen readers as soon as it appears. */
 export function ErrorNotice({ error }: { error: Error | null }) {
   if (!error) return null;

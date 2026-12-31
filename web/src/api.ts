@@ -81,6 +81,10 @@ export interface Filters {
   role: string;
 }
 
+export interface Site {
+  contact_email: string | null;
+}
+
 interface ErrorBody {
   code: string;
   message: string;
@@ -150,6 +154,7 @@ export const api = {
       throw error;
     }
   },
+  site: () => request<Site>("GET", "/site"),
   signUp: (body: { name: string; email: string; password: string }) => request("POST", "/auth/signup", body),
   confirmEmail: (token: string) => request("POST", "/auth/verify-email", { token }),
   resendCode: (email: string) => request("POST", "/auth/resend-verification", { email }),

@@ -73,6 +73,9 @@ class Settings(BaseSettings):
     # Where people open the web app. Links in emails start with it.
     app_url: str = "http://localhost:8000"
 
+    # Shown on the privacy page, for questions about personal data.
+    contact_email: str | None = None
+
     # Browsers send Secure cookies only over HTTPS. Most also allow http://localhost, but Safari
     # does not. Turning this off has an effect only on this computer: see app/routes/session.py.
     secure_cookies: bool = True
@@ -140,6 +143,7 @@ class Settings(BaseSettings):
                 and self.smtp_password.get_secret_value()
             ),
             "EMAIL_FROM needs your own domain": "@localhost" in self.email_from,
+            "CONTACT_EMAIL is missing": "@" not in (self.contact_email or ""),
             "CLIENT_IP_HEADER is missing": not self.client_ip_header,
         }
         if found := [message for message, is_problem in problems.items() if is_problem]:

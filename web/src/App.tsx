@@ -8,6 +8,7 @@ import { InterviewPage } from "./pages/InterviewPage";
 import { Landing } from "./pages/Landing";
 import { NewInterview } from "./pages/NewInterview";
 import { NotFound } from "./pages/NotFound";
+import { Privacy } from "./pages/Privacy";
 import { Sample } from "./pages/Sample";
 import { Settings } from "./pages/Settings";
 import { Confirm, ForgotPassword, LogIn, ResetPassword, SignUp } from "./pages/auth";
@@ -32,6 +33,7 @@ export const routes: RouteObject[] = [
     children: [
       { path: "/", element: <Landing /> },
       { path: "/sample", element: <Sample /> },
+      { path: "/privacy", element: <Privacy /> },
       { path: "/signup", element: <SignUp /> },
       { path: "/confirm", element: <Confirm /> },
       { path: "/login", element: <LogIn /> },

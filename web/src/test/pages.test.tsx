@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import axe from "axe-core";
 import { expect, test } from "vitest";
 import { CATEGORIES, averageScores, scoreAnswer } from "../rubric";
-import { evaluation, failure, interview, openApp, question } from "./server";
+import { LOGGED_OUT, evaluation, failure, interview, openApp, question } from "./server";
 
 const LIST = "GET /interviews?limit=20&offset=0";
 const page = (items: object[], total = items.length) => ({ body: { items, total, limit: 20, offset: 0 } });
@@ -83,7 +83,21 @@ test("the examples are scored with the rubric's weights", () => {
   expect(CATEGORIES).toHaveLength(5);
 });
 
-test.each(["/", "/sample", "/signup", "/login", "/interviews", "/interviews/new", "/interviews/1", "/interviews/2", "/settings"])(
+test("the privacy page needs no account and says whom to ask", async () => {
+  const { user, address } = openApp("/signup", { "GET /account": LOGGED_OUT });
+  await user.click(await screen.findByRole("link", { name: "What we store" }));
+  expect(address()).toBe("/privacy");
+  expect(await screen.findByRole("link", { name: "hello@example.com" })).toHaveAttribute("href", "mailto:hello@example.com");
+  expect(screen.getByText(/never confirmed: 7 days/)).toBeVisible();
+  expect(within(screen.getByRole("contentinfo")).getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+});
+
+test("a copy without a contact address says so", async () => {
+  openApp("/privacy", { "GET /site": { body: { contact_email: null } } });
+  expect(await screen.findByText(/person who runs this copy/)).toBeVisible();
+});
+
+test.each(["/", "/sample", "/privacy", "/signup", "/login", "/interviews", "/interviews/new", "/interviews/1", "/interviews/2", "/settings"])(
   "%s has no accessibility problems that a program can find",
   async (path) => {
     const loggedOut = ["/signup", "/login"].includes(path);

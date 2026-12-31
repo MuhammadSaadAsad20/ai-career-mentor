@@ -29,7 +29,7 @@ from app.errors import (
     RateLimitedError,
     SpendingCapError,
 )
-from app.routes import account, auth, interviews
+from app.routes import account, auth, interviews, site
 from app.routes.dependencies import Db
 from app.routes.origin import require_same_origin
 from app.routes.session import find_current_session
@@ -62,6 +62,7 @@ api = APIRouter(
 api.include_router(auth.router)
 api.include_router(account.router)
 api.include_router(interviews.router)
+api.include_router(site.router)
 app.include_router(api)
 
 STATUS_CODES = {

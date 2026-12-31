@@ -82,9 +82,12 @@ export function Layout() {
         <Outlet />
       </main>
       <footer data-theme={front ? "dark" : undefined} className="border-t border-line bg-page text-soft">
-        <p className="wrap py-7 text-sm">
-          Feedback is written by AI and can be wrong. Use it to practise, not to judge your ability.
-        </p>
+        <div className="wrap flex flex-wrap items-center justify-between gap-x-8 gap-y-1 py-4 text-sm">
+          <p>Feedback is written by AI and can be wrong. Use it to practise, not to judge your ability.</p>
+          <Link to="/privacy" className="link inline-flex min-h-11 items-center">
+            Privacy
+          </Link>
+        </div>
       </footer>
       <ScrollRestoration />
     </div>
