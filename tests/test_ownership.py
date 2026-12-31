@@ -59,7 +59,7 @@ def interview(sam, llm):
 def test_the_endpoint_list_is_complete():
     """If this fails, a new endpoint without an interview ID needs its own ownership test."""
     others = set(interview_endpoints()) - set(ONE_INTERVIEW)
-    assert others == {("GET", URL), ("POST", URL)}
+    assert others == {("GET", URL), ("POST", URL), ("GET", f"{URL}/progress")}
     assert len(ONE_INTERVIEW) >= 5
 
 

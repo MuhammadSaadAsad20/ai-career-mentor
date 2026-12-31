@@ -28,6 +28,7 @@ from app.errors import (
 from app.routes import account, auth, interviews
 from app.routes.origin import require_same_origin
 from app.routes.session import find_current_session
+from app.web import router as web_router
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -116,3 +117,7 @@ def handle_unexpected_error(_request: Request, _exc: Exception) -> JSONResponse:
 @app.get("/health", tags=["health"])
 def health_check() -> dict[str, str]:
     return {"status": "healthy"}
+
+
+# Last, because it answers every address that nothing above did.
+app.include_router(web_router)

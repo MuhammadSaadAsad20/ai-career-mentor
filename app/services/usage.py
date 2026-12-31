@@ -71,6 +71,16 @@ def reserve_interview(db: Session, clock: Clock, owner: Account) -> LLMUsage:
     if not lock_account(db, owner):
         raise NotLoggedInError("Log in to continue.")
     now = clock()
+    if interviews_left(db, now, owner) == 0:
+        raise DailyLimitError(
+            f"You can start {INTERVIEWS_PER_DAY} interviews per day. Please come back tomorrow.",
+            retry_at=day_start(now) + timedelta(days=1),
+        )
+    return _reserve(db, now, owner, LLMPurpose.GENERATE_QUESTIONS)
+
+
+def interviews_left(db: Session, now: datetime, owner: Account) -> int:
+    """How many more interviews this account can start today."""
     taken = db.scalar(
         select(func.count())
         .select_from(LLMUsage)
@@ -81,12 +91,7 @@ def reserve_interview(db: Session, clock: Clock, owner: Account) -> LLMUsage:
             or_(LLMUsage.state == UsageState.SUCCEEDED, _is_running(now)),
         )
     )
-    if taken >= INTERVIEWS_PER_DAY:
-        raise DailyLimitError(
-            f"You can start {INTERVIEWS_PER_DAY} interviews per day. Please come back tomorrow.",
-            retry_at=day_start(now) + timedelta(days=1),
-        )
-    return _reserve(db, now, owner, LLMPurpose.GENERATE_QUESTIONS)
+    return max(0, INTERVIEWS_PER_DAY - taken)
 
 
 def reserve_evaluation(db: Session, clock: Clock, owner: Account, answer: Answer) -> LLMUsage:

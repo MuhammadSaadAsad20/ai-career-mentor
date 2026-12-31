@@ -5,6 +5,9 @@ Terms such as Level, Rubric and Overall Score are defined in [GLOSSARY.md](../GL
 ## Today
 
 ```
+web/                          React + TypeScript, built into web/dist
+   |  same origin, session cookie, /api/v1
+   v
 app/main.py                   FastAPI app, error responses
    v
 app/routes/                   HTTP only: parse, respond
@@ -28,7 +31,44 @@ A route that needs a login asks for the current session, and gets `401` returned
 
 Services never decide who is logged in. Routes pass them the owner, and every interview query includes it. Another account's interview is therefore simply not found, and the response is the same `404` as for one that does not exist.
 
-`scripts/` holds commands for the owner: showing the interviews and this month's spending, cleaning up, and importing the old SQLite database. They use the same services as the routes.
+### Web app
+
+FastAPI serves the built files itself (`app/web.py`), so the page and the API share one origin. That needs no CORS, and the session cookie never has to work across websites. Every address that is not part of the API returns the same page, whose router then shows the right screen. The page's security policy allows only our own scripts and styles.
+
+| File in `web/src` | Purpose |
+|---|---|
+| `api.ts` | The only code that talks to the server: types, CSRF token, readable errors |
+| `queries.ts` | Server data shared between screens (TanStack Query), so nothing copies it into its own state |
+| `App.tsx`, `pages/` | The addresses and their screens |
+| `components/` | What several screens share |
+| `room/` | The room with five rings of light, described below |
+| `drafts.ts` | Unsent answers, kept in the browser and removed at logout |
+| `sample.ts` | The sample interview, which needs no server |
+
+The types in `api.ts` are written by hand and follow `app/schemas.py`, so change both together. The rubric's weights are copied in `rubric.json`, and a test compares them with the server's.
+
+#### The room
+
+Each ring of light is one question, from the outside in, and its brightness is the score. The same rings are the logo and the small sign next to each interview in the list. They never carry information alone: every page also writes the scores.
+
+The room is a real 3D scene, but the browser does not calculate one. Light adds up, so Blender renders the room once for each of the six lights (five rings and a lamp), in grey. A small WebGL program then adds those six pictures, each with its own colour and strength. That gives rendered quality for about 105 KB, at any combination of scores, and draws nothing while the room is still.
+
+| File | Purpose |
+|---|---|
+| `web/art/room.py` | The scene and its three cameras, as a Blender 4.2 script |
+| `web/art/pack.py` | Turns the renders into the small pictures in `web/src/room` |
+| `web/src/room/lights.ts` | Mixes the lights in the browser |
+| `web/src/room/Room.tsx` | The React component. Without WebGL it shows a finished picture instead |
+
+To change the scene, run both scripts as described at their top, and keep the colours in `pack.py` and `lights.ts` the same.
+
+#### Progress
+
+`GET /interviews/progress` returns the latest 30 finished interviews that used the current rubric. Scores from another rubric are left out, because a line through both would compare things that are not comparable.
+
+Links in emails carry their code after a `#`. Browsers never send that part to a server, so it stays out of logs. Opening a link changes nothing until the person presses the button, because mail programs open links by themselves.
+
+`scripts/` holds commands for the owner: showing the interviews and this month's spending, cleaning up, and importing the old SQLite database. They use the same services as the routes. `scripts/demo.py` runs the whole app with a stand-in for OpenAI and a database of its own.
 
 ### Spending
 

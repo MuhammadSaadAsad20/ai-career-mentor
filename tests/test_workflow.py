@@ -122,7 +122,7 @@ def test_errors_share_one_shape(client):
     assert_error(client.get(f"{URL}/abc"), 422, "invalid_request")
     assert_error(client.get(f"{URL}/{2**31 - 1}"), 404, "not_found")
     assert_error(client.get(f"{URL}/{2**31}"), 422, "invalid_request")
-    assert_error(client.get("/nowhere"), 404, "http_error")
+    assert_error(client.get("/api/v1/nowhere"), 404, "http_error")
     assert_error(client.delete(URL), 405, "http_error")
 
 

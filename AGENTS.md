@@ -14,6 +14,13 @@ docker compose up -d --wait
 python -m pytest tests -q
 python -m alembic upgrade head
 python -m uvicorn app.main:app --reload
+python scripts/demo.py   # The whole app at http://127.0.0.1:8001 without paid calls, on its own database
+
+cd web
+npm ci
+npm run build            # Also checks the types. FastAPI serves the result
+npm test
+npm run dev              # While changing the web app: http://localhost:5173, with the API running
 ```
 
 ## Rules

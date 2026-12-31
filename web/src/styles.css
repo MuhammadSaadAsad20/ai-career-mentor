@@ -1,0 +1,256 @@
+@import "tailwindcss";
+@import "@fontsource-variable/mona-sans/wdth.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The interface is quiet: ink on plaster by day, warm light on black by night. Strong colour comes
+   only from the five rings, where it always means one of the five questions. The dark set also
+   applies to any part of a page that shows the room, whatever theme the candidate chose. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --page: #eceef3;
+  --surface: #ffffff;
+  --raised: #f5f6f9;
+  --ink: #0c0d14;
+  --soft: #555a6b;
+  --line: #d5d9e3;
+  --control: #7c8296;
+  --action: #0c0d14;
+  --action-strong: #2b2e3f;
+  --on-action: #ffffff;
+  --focus: #1f36d6;
+  --bar: #2438d8;
+  --track: #e2e5ed;
+  --unlit: #dfe2ea;
+  --good: #0f6b4d;
+  --bad: #a5123a;
+  --bad-soft: #fbe6ec;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #08080c;
+  --surface: #131319;
+  --raised: #1b1b23;
+  --ink: #f5f2ec;
+  --soft: #aaa8b3;
+  --line: #2a2a35;
+  --control: #767585;
+  --action: #ffe2b8;
+  --action-strong: #fff1dc;
+  --on-action: #17110a;
+  --focus: #ffb35c;
+  --bar: #7186ff;
+  --track: #262631;
+  --unlit: #24242e;
+  --good: #7fd6b4;
+  --bad: #ff93ab;
+  --bad-soft: #3d1522;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-action: var(--action);
+  --color-action-strong: var(--action-strong);
+  --color-on-action: var(--on-action);
+  --color-focus: var(--focus);
+  --color-bar: var(--bar);
+  --color-track: var(--track);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --font-sans: "Mona Sans Variable", system-ui, sans-serif;
+  /* One curve for everything that arrives. Lengths are multiples of 200 ms. */
+  --ease-land: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --radius-window: 1.75rem;
+  --radius-panel: 1.25rem;
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    scrollbar-color: var(--control) transparent;
+  }
+  body {
+    line-height: 1.5;
+    font-kerning: normal;
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    hyphens: none;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  a,
+  button,
+  summary,
+  input,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  main:focus {
+    outline: none;
+  }
+}
+
+/* Wide letters are the voice of the headings and the numbers. */
+@utility wide {
+  font-stretch: 118%;
+  font-weight: 640;
+  letter-spacing: -0.022em;
+  line-height: 1.06;
+}
+@utility wrap {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 82rem;
+  padding-inline: 1.25rem;
+  @media (width >= 40rem) {
+    padding-inline: 2rem;
+  }
+}
+@utility link {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+/* Text from a candidate or the evaluator: keep its line breaks, and break very long words. */
+@utility written {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@utility panel {
+  background: var(--surface);
+  border-radius: var(--radius-panel);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* Arrives once, a little later for each --step. */
+@utility arrive {
+  animation: arrive 800ms var(--ease-land) both;
+  animation-delay: calc(var(--step, 0) * 80ms);
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+.bar {
+  transform-origin: left;
+  transition: transform 800ms var(--ease-land);
+}
+@starting-style {
+  .bar {
+    transform: scaleX(0);
+  }
+}
+.sweep {
+  animation: sweep 1200ms var(--ease-land) both;
+}
+@keyframes sweep {
+  from {
+    clip-path: inset(-10% 100% -10% -2%);
+  }
+  to {
+    clip-path: inset(-10% -2%);
+  }
+}
+
+/* Text over the room stays readable however bright the rings are. */
+.shade-side {
+  background: linear-gradient(90deg, rgb(5 5 8 / 0.82), rgb(5 5 8 / 0.5) 38%, transparent 62%);
+}
+.shade-ends {
+  background: linear-gradient(rgb(5 5 8 / 0.75), transparent 34%, transparent 46%, rgb(5 5 8 / 0.9) 82%);
+}
+
+dialog {
+  &[open] {
+    animation: arrive 400ms var(--ease-land);
+  }
+  &::backdrop {
+    background: rgb(5 5 8 / 0.66);
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* A report on paper: ink on white, without the parts that only work on a screen. */
+@media print {
+  :root,
+  [data-theme="dark"] {
+    color-scheme: light;
+    --page: #ffffff;
+    --surface: #ffffff;
+    --raised: #ffffff;
+    --ink: #000000;
+    --soft: #444444;
+    --line: #cccccc;
+    --bar: #2438d8;
+    --track: #e2e5ed;
+  }
+  * {
+    print-color-adjust: exact;
+    animation: none !important;
+  }
+  .room,
+  .shade-side,
+  .shade-ends,
+  .no-print,
+  body header,
+  body footer {
+    display: none !important;
+  }
+  tr,
+  h3 {
+    break-inside: avoid-page;
+  }
+  details::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
+}

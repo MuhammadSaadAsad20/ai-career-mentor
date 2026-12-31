@@ -5,3 +5,5 @@ venv/
 .venv/
 *.db
 backups/
+node_modules/
+web/dist/

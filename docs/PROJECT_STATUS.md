@@ -4,14 +4,21 @@ Last verified: 2026-12-31. Update this file at the end of each milestone. Only l
 
 ## Checkpoint
 
-Milestone 1 is merged. The code for **Milestone 2** (accounts and PostgreSQL) is finished and in review, following the spec and tickets in GitHub Issues (#3 to #15).
+Milestones 1 and 2 are merged. **Milestone 3** (web app) is finished and in review. Milestone 4, the launch, is next.
 
-What is left needs the owner (#16): sign up, import the four real interviews, which are still only in SQLite, and set a spending limit in the OpenAI dashboard. After that, Milestone 3 is next.
+Part of Milestone 2 still needs the owner (#16): sign up, import the four real interviews, which are still only in SQLite, and set a spending limit in the OpenAI dashboard.
 
 ## Working
 
 | Feature | How it was verified |
 |---|---|
+| The web app: sign up, confirm, log in, reset the password, set up and take an interview, end it early, results, history, settings, sample | Automated tests against a fake server, and by hand in the built-in browser on `scripts/demo.py`, at desktop and phone width |
+| Scores over time, the category to practise next, filters and search in the list | Automated tests, and by hand on `scripts/demo.py` |
+| The room of light, also without WebGL and with reduced motion | By hand in the built-in browser and Edge. The drawing itself has no automated test |
+| Printing a finished interview | By hand: the sample saved as a PDF from Edge |
+| Reading a question aloud, only with voices on the device | Automated test with a stand-in for the browser's speech. Nobody has listened to it |
+| The web app in light and dark, without accessibility problems that a program can find | axe on every page, in a browser and in automated tests. No screen reader was used |
+| `scripts/demo.py` runs everything without an API key | By hand |
 | Create, list, view, answer, retry, end early and cancel, under `/api/v1` | Automated tests, and by hand on a running server with a stand-in for OpenAI |
 | Rubric version 1, with the overall score calculated in code | Automated tests |
 | Answers survive an LLM failure or a crash during evaluation | Automated tests |
@@ -35,8 +42,11 @@ What is left needs the owner (#16): sign up, import the four real interviews, wh
 - Live OpenAI calls, for generation or evaluation. The prompts and the output format have not been tried on the real model.
 - How well the prompt resists injection in practice. Tests prove only that candidate text is kept out of the instructions.
 
+- The web app in Safari and Firefox, on a real phone, and with a screen reader.
+
 ## Known problems
 
+- The sample interview was written by hand and says so. Replace it with a real one after the first interviews with the real model.
 - Emails are limited per address, but one visitor can still sign up many different addresses. Add a limit per network address before launch.
 - Behind a hosting provider's proxy, every visitor can seem to have the same network address, and failed logins would be counted together. Configure trusted proxies when deploying (Milestone 4).
 - Somebody who deletes their account and signs up again gets three new interviews on the same day. The monthly cap still limits the cost.
