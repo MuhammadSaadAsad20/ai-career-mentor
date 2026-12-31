@@ -27,11 +27,15 @@ Id = Annotated[int, Path(ge=1, le=2**31 - 1)]
 NOT_FOUND = {404: {"model": ErrorResponse}}
 CONFLICT = {409: {"model": ErrorResponse}}
 LLM_FAILED = {502: {"model": ErrorResponse}}
+DAILY_LIMIT = {429: {"model": ErrorResponse}}
 CAP_REACHED = {503: {"model": ErrorResponse}}
 
 
 @router.post(
-    "", response_model=InterviewDetail, status_code=status.HTTP_201_CREATED, responses=LLM_FAILED | CAP_REACHED
+    "",
+    response_model=InterviewDetail,
+    status_code=status.HTTP_201_CREATED,
+    responses=DAILY_LIMIT | LLM_FAILED | CAP_REACHED,
 )
 def create_interview(body: InterviewCreate, owner: CurrentAccount, db: Db, llm: Llm, clock: Now):
     return service.create_interview(db, llm, clock, owner, **body.model_dump())
@@ -87,7 +91,7 @@ def submit_answer(
 @router.post(
     "/{interview_id}/questions/{question_id}/evaluation",
     response_model=InterviewDetail,
-    responses=NOT_FOUND | CONFLICT | LLM_FAILED,
+    responses=NOT_FOUND | CONFLICT | DAILY_LIMIT | LLM_FAILED,
 )
 def retry_evaluation(
     interview_id: Id, question_id: Id, owner: CurrentAccount, db: Db, llm: Llm, clock: Now

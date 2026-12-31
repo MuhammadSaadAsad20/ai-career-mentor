@@ -19,7 +19,6 @@ from app.models import (
     Evaluation,
     Interview,
     InterviewStatus,
-    LLMPurpose,
     LLMUsage,
     Question,
     UsageState,
@@ -51,7 +50,7 @@ def create_interview(
     difficulty = difficulty or suggest_difficulty(level)
 
     usage_service.require_budget(db, clock)
-    usage = usage_service.reserve(db, clock, owner, LLMPurpose.GENERATE_QUESTIONS)
+    usage = usage_service.reserve_interview(db, clock, owner)
     db.commit()
 
     # Generate first: if this fails, there is no interview to clean up.
@@ -77,7 +76,8 @@ def create_interview(
         difficulty=difficulty,
         status=InterviewStatus.IN_PROGRESS,
         rubric_version=CURRENT_RUBRIC_VERSION,
-        created_at=clock(),
+        # The same time as its place in the daily limit, even if midnight passed meanwhile.
+        created_at=usage.created_at,
         questions=[
             Question(question_number=number, question_text=text)
             for number, text in enumerate(questions, start=1)
@@ -132,7 +132,8 @@ def submit_answer(
 
     # Saved before it is evaluated, so an LLM failure cannot lose it.
     question.answer = Answer(answer_text=answer_text)
-    usage = usage_service.reserve(db, clock, owner, LLMPurpose.EVALUATE_ANSWER)
+    db.flush()  # Gives the answer its ID.
+    usage = usage_service.reserve_evaluation(db, clock, owner, question.answer)
     db.commit()
 
     try:
@@ -159,7 +160,7 @@ def retry_evaluation(
         raise ConflictError("This question has not been answered.")
     if question.answer.evaluation is not None:
         raise ConflictError("This answer has already been evaluated.")
-    usage = usage_service.reserve(db, clock, owner, LLMPurpose.EVALUATE_ANSWER)
+    usage = usage_service.reserve_evaluation(db, clock, owner, question.answer)
     db.commit()
 
     _evaluate(db, llm, owner, interview, question, usage)

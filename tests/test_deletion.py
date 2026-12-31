@@ -136,9 +136,10 @@ def test_simultaneous_deletions_delete_once(sam, create, counts):
     assert counts() == [0, 0, 0, 0]
 
 
-def test_answers_that_arrive_during_deletion_leave_nothing_behind(sam, create, counts):
+def test_answers_that_arrive_during_deletion_leave_nothing_behind(sam, create, counts, clock):
     """Without a lock, the answer could be added to a question that is being deleted."""
     for _ in range(5):
+        clock.advance(days=1)  # Because of the daily limit.
         interview = create()
         with ThreadPoolExecutor(6) as pool:
             answers = [pool.submit(answer, sam, interview, number) for number in range(1, 6)]

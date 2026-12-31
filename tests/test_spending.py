@@ -122,9 +122,9 @@ def test_an_unexpected_error_is_recorded(sam, llm, usage):
 def test_deleting_an_interview_keeps_its_cost(sam, llm, usage):
     interview = sam.post(URL, json=NEW).json()
     answer(sam, interview)
-    before = usage()
+    before = [row.cost_usd for row in usage()]
     sam.delete(f"{URL}/{interview['id']}")
-    assert usage() == before
+    assert [row.cost_usd for row in usage()] == before == [NORMAL, NORMAL]
 
     # Also when the result arrives after the deletion.
     interview = sam.post(URL, json=NEW).json()

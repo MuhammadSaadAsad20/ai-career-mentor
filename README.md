@@ -22,6 +22,8 @@ answer against a fixed rubric, and returns structured feedback.
 - Keeps each interview private to the account that created it.
 - Stops new interviews once OpenAI spending reaches a monthly cap, $10 by default. Started ones can
   still be finished.
+- Allows three new interviews per account per day, and five evaluation attempts per answer per day,
+  counted in UTC.
 
 ## API
 
@@ -48,7 +50,8 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 
 Interviews need a login. While logged in, send the CSRF token from `GET /account` as the `X-CSRF-Token` header with every `POST` and `DELETE`.
 
-Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`.
+Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`. When a limit is reached, it also
+has `retry_at`, the time to try again.
 
 ## Run it
 

@@ -318,15 +318,25 @@ def test_ending_during_an_evaluation_completes_when_it_finishes(answer, client, 
     assert (body["status"], body["overall_score"]) == ("completed", 7.3)
 
 
-def test_a_retry_that_overlaps_an_evaluation_saves_only_one(answer, retry, llm, engine):
-    def retry_once():
-        llm.during_call = lambda: None
-        assert retry(1).status_code == 200
-
-    llm.during_call = retry_once
+def test_a_retry_during_an_evaluation_is_refused(answer, retry, llm):
+    llm.during_call = lambda: assert_error(retry(1), 409, "conflict")
     assert statuses(answer(1).json())[0] == "evaluated"
-    with engine.connect() as db:
-        assert db.execute(text("SELECT count(*) FROM evaluations")).scalar() == 1
+    assert [name for name, _ in llm.calls] == ["generate_questions", "evaluate_answer"]
+
+
+def test_a_very_late_evaluation_does_not_replace_a_newer_one(answer, retry, llm, clock):
+    """After ten minutes a call counts as lost. If it still finishes, only one result is saved."""
+
+    def retry_meanwhile():
+        llm.during_call = lambda: None
+        clock.advance(minutes=10)
+        llm.assessment = assessment(strengths=["from the retry"])
+        assert retry(1).status_code == 200
+        llm.assessment = assessment(strengths=["too late"])
+
+    llm.during_call = retry_meanwhile
+    body = answer(1).json()
+    assert body["questions"][0]["answer"]["evaluation"]["strengths"] == ["from the retry"]
 
 
 # The database's own rules

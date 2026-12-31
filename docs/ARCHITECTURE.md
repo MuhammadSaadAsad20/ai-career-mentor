@@ -37,6 +37,13 @@ Services never decide who is logged in. Routes pass them the owner, and every in
 
 If the app crashes in between, the estimate stays too, so spending is never missed. The monthly cap is checked only when an interview is created. The month's total can therefore pass the cap slightly while started interviews are finished.
 
+The same table enforces two more limits, counted in UTC days:
+
+- **Three new interviews per account.** The place is the reservation itself, so simultaneous requests cannot pass the limit. A failed call gives its place back. Deleting an interview does not.
+- **Five evaluation attempts per answer**, one at a time. A second attempt during a running one is refused.
+
+A reservation older than ten minutes was left by a crash and no longer blocks anything.
+
 When a request needs several locks, it takes them in one order: account, interview, usage record. Two requests that lock in different orders can wait for each other forever.
 
 ## Target for version 1

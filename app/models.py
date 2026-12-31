@@ -216,6 +216,10 @@ class LLMUsage(Base):
         ForeignKey("accounts.id", ondelete="SET NULL"), index=True
     )
     purpose: Mapped[str] = mapped_column(String)
+    # Only for evaluations. Null again after the answer is deleted.
+    answer_id: Mapped[int | None] = mapped_column(
+        ForeignKey("answers.id", ondelete="SET NULL", name="fk_llm_usage_answer"), index=True
+    )
     state: Mapped[str] = mapped_column(String)
     # Null if the call failed without reporting them.
     input_tokens: Mapped[int | None]

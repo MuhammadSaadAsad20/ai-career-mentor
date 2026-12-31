@@ -1,4 +1,4 @@
-"""What LLM calls cost, and the monthly spending cap.
+"""What LLM calls cost, and the limits on them: per month, per account and per answer.
 
 Each call is reserved in the database before it starts, at a cautious estimate, and corrected
 when it ends. If the app crashes in between, the estimate stays, so spending is never missed.
@@ -6,22 +6,32 @@ when it ends. If the app crashes in between, the estimate stays, so spending is 
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.clock import Clock
-from app.config import get_settings
-from app.errors import LLMError, NotLoggedInError, SpendingCapError
+from app.config import LLM_CALL_EXPIRES_MINUTES, get_settings
+from app.errors import (
+    ConflictError,
+    DailyLimitError,
+    EvaluationLimitError,
+    LLMError,
+    NotLoggedInError,
+    SpendingCapError,
+)
 from app.llm import TokenUsage
-from app.models import Account, LLMPurpose, LLMUsage, UsageState
+from app.models import Account, Answer, LLMPurpose, LLMUsage, UsageState
 
 # For an attempt that reports no tokens, such as a timeout. OpenAI may still charge for it. This is
 # well above a normal call, whose input is an answer of at most 10,000 characters.
 ESTIMATED_INPUT_TOKENS = 10_000
 ESTIMATED_OUTPUT_TOKENS = 10_000
+
+INTERVIEWS_PER_DAY = 3
+EVALUATIONS_PER_DAY = 5
 
 
 def require_budget(db: Session, clock: Clock) -> None:
@@ -52,16 +62,68 @@ def lock_account(db: Session, owner: Account) -> bool:
     return db.scalar(query) is not None
 
 
-def reserve(db: Session, clock: Clock, owner: Account, purpose: LLMPurpose) -> LLMUsage:
-    """Record a call that is about to start. Lock the account first, and commit afterwards."""
+def reserve_interview(db: Session, clock: Clock, owner: Account) -> LLMUsage:
+    """Take one of today's places before generating questions. The caller commits.
+
+    The account's lock makes simultaneous requests take turns, so they cannot pass the limit
+    together. A failed call gives its place back.
+    """
     if not lock_account(db, owner):
         raise NotLoggedInError("Log in to continue.")
+    now = clock()
+    taken = db.scalar(
+        select(func.count())
+        .select_from(LLMUsage)
+        .where(
+            LLMUsage.account_id == owner.id,
+            LLMUsage.purpose == LLMPurpose.GENERATE_QUESTIONS,
+            LLMUsage.created_at >= day_start(now),
+            or_(LLMUsage.state == UsageState.SUCCEEDED, _is_running(now)),
+        )
+    )
+    if taken >= INTERVIEWS_PER_DAY:
+        raise DailyLimitError(
+            f"You can start {INTERVIEWS_PER_DAY} interviews per day. Please come back tomorrow.",
+            retry_at=day_start(now) + timedelta(days=1),
+        )
+    return _reserve(db, now, owner, LLMPurpose.GENERATE_QUESTIONS)
+
+
+def reserve_evaluation(db: Session, clock: Clock, owner: Account, answer: Answer) -> LLMUsage:
+    """Start one evaluation of an answer. Lock its interview first, and commit afterwards."""
+    now = clock()
+    earlier = select(func.count()).select_from(LLMUsage).where(LLMUsage.answer_id == answer.id)
+    if db.scalar(earlier.where(_is_running(now))):
+        raise ConflictError("This answer is being evaluated right now. Please wait a moment.")
+    if db.scalar(earlier.where(LLMUsage.created_at >= day_start(now))) >= EVALUATIONS_PER_DAY:
+        raise EvaluationLimitError(
+            "This answer has reached today's limit of evaluation attempts. It is saved, and you "
+            "can try again tomorrow.",
+            retry_at=day_start(now) + timedelta(days=1),
+        )
+    return _reserve(db, now, owner, LLMPurpose.EVALUATE_ANSWER, answer)
+
+
+def day_start(now: datetime) -> datetime:
+    return now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _is_running(now: datetime):
+    """An older reservation was left behind by a crash, and must not block anything for good."""
+    expiry = timedelta(minutes=LLM_CALL_EXPIRES_MINUTES)
+    return (LLMUsage.state == UsageState.RESERVED) & (LLMUsage.created_at > now - expiry)
+
+
+def _reserve(
+    db: Session, now: datetime, owner: Account, purpose: LLMPurpose, answer: Answer | None = None
+) -> LLMUsage:
     usage = LLMUsage(
         account_id=owner.id,
         purpose=purpose,
+        answer_id=answer.id if answer else None,
         state=UsageState.RESERVED,
         cost_usd=_estimate(attempts=get_settings().llm_max_retries + 1),
-        created_at=clock(),
+        created_at=now,
     )
     db.add(usage)
     return usage

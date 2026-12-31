@@ -13,7 +13,9 @@ from app.errors import (
     AppError,
     ConflictError,
     CrossOriginError,
+    DailyLimitError,
     EmailNotConfirmedError,
+    EvaluationLimitError,
     InvalidCredentialsError,
     InvalidCSRFTokenError,
     InvalidTokenError,
@@ -63,6 +65,8 @@ STATUS_CODES = {
     NotFoundError: 404,
     ConflictError: 409,
     RateLimitedError: 429,
+    DailyLimitError: 429,
+    EvaluationLimitError: 429,
     LLMError: 502,
     SpendingCapError: 503,
 }

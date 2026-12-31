@@ -67,3 +67,11 @@ class RateLimitedError(AppError):
     def __init__(self, message: str, retry_at: datetime):
         super().__init__(message)
         self.retry_at = retry_at
+
+
+class DailyLimitError(RateLimitedError):
+    code = "daily_limit_reached"
+
+
+class EvaluationLimitError(RateLimitedError):
+    code = "evaluation_limit_reached"
