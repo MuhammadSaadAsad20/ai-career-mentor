@@ -1,4 +1,4 @@
-"""Signing up, confirming an email address and resetting a password.
+"""Signing up, confirming an email address, resetting a password and deleting an account.
 
 Whether an address has an account is private. Every function here that takes an address therefore
 answers the same way for any address, and only the email that arrives differs.
@@ -6,15 +6,16 @@ answers the same way for any address, and only the email that arrives differs.
 
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.clock import Clock
 from app.emails import Email, QueueEmail
-from app.models import Account, TokenPurpose
+from app.errors import InvalidCredentialsError
+from app.models import Account, Interview, TokenPurpose
 from app.services.passwords import hash_password
 from app.services.rate_limits import count_or_refuse
-from app.services.sessions import end_all_sessions
+from app.services.sessions import end_all_sessions, verify_credentials
 from app.services.tokens import issue_token, use_token
 
 EMAILS_PER_ADDRESS = 3
@@ -83,6 +84,24 @@ def reset_password(db: Session, clock: Clock, *, token: str, password: str) -> N
     account = use_token(db, clock, token, TokenPurpose.RESET_PASSWORD)
     account.password_hash = hash_password(password)
     end_all_sessions(db, account)
+    db.commit()
+
+
+def delete_account(
+    db: Session, clock: Clock, account: Account, *, password: str, network_address: str
+) -> None:
+    """Delete the account for good, with its interviews, sessions and codes.
+
+    What its LLM calls cost is kept, without a link to the account.
+    """
+    verified = verify_credentials(
+        db, clock, email=account.email, password=password, network_address=network_address
+    )
+    if verified is None:
+        raise InvalidCredentialsError("The password is wrong.")
+    # Interviews first, to take locks in the same order as everywhere else. See usage.lock_account.
+    db.execute(delete(Interview).where(Interview.account_id == verified.id))
+    db.execute(delete(Account).where(Account.id == verified.id))
     db.commit()
 
 

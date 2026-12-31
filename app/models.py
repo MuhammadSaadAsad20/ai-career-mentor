@@ -93,7 +93,7 @@ class Question(Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    interview_id: Mapped[int] = mapped_column(ForeignKey("interviews.id"))
+    interview_id: Mapped[int] = mapped_column(ForeignKey("interviews.id", ondelete="CASCADE"))
     question_number: Mapped[int]
     question_text: Mapped[str] = mapped_column(Text)
     skipped: Mapped[bool] = mapped_column(default=False, server_default=false())
@@ -111,7 +111,7 @@ class Answer(Base):
     __table_args__ = (UniqueConstraint("question_id", name="uq_answers_question"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"))
+    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id", ondelete="CASCADE"))
     answer_text: Mapped[str] = mapped_column(Text)
 
     question: Mapped[Question] = relationship(back_populates="answer")
@@ -125,7 +125,7 @@ class Evaluation(Base):
     __table_args__ = (UniqueConstraint("answer_id", name="uq_evaluations_answer"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    answer_id: Mapped[int] = mapped_column(ForeignKey("answers.id"))
+    answer_id: Mapped[int] = mapped_column(ForeignKey("answers.id", ondelete="CASCADE"))
     # Weighted from the category scores, except in legacy interviews, where the LLM chose it.
     score: Mapped[float]
     technical_correctness: Mapped[int]

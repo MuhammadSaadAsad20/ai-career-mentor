@@ -3,8 +3,8 @@
 [![CI](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml)
 
 **Status: under construction.** The complete text interview workflow works through the API. There is
-no web app yet, and it is not ready to deploy, so run it only on your own machine. Speech and resume features are
-planned and not built.
+no web app yet, and it is not ready to deploy, so run it only on your own machine.
+Speech and resume features are planned and not built.
 
 A mock-interview engine. It generates role-appropriate questions with an LLM, scores each typed
 answer against a fixed rubric, and returns structured feedback.
@@ -18,7 +18,8 @@ answer against a fixed rubric, and returns structured feedback.
 - Calculates the overall score in code, from fixed rubric weights.
 - Saves every answer before scoring it, so a failed AI call never loses one and can be retried.
 - Lets an interview be resumed, ended early, cancelled or deleted for good.
-- Lets people sign up, confirm their email address, log in, log out and reset a forgotten password.
+- Lets people sign up, confirm their email address, log in, log out, reset a forgotten password
+  and delete their account.
 - Keeps each interview private to the account that created it.
 - Stops new interviews once OpenAI spending reaches a monthly cap, $10 by default. Started ones can
   still be finished.
@@ -39,6 +40,7 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `POST /auth/login` | Log in, which sets a session cookie |
 | `POST /auth/logout` | Log out of this browser |
 | `GET /account` | View the logged-in account and its CSRF token |
+| `DELETE /account` | Delete the account and its interviews for good, after checking the password |
 | `POST /interviews` | Create an interview and its questions |
 | `GET /interviews?limit=20&offset=0` | List interviews, newest first |
 | `GET /interviews/{id}` | View one interview with its answers and feedback |
@@ -48,10 +50,11 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `POST /interviews/{id}/cancel` | Discard the interview, but keep it in the list |
 | `DELETE /interviews/{id}` | Delete the interview and everything in it for good |
 
-Interviews need a login. While logged in, send the CSRF token from `GET /account` as the `X-CSRF-Token` header with every `POST` and `DELETE`.
+Interviews need a login. While logged in, send the CSRF token from `GET /account` as the
+`X-CSRF-Token` header with every `POST` and `DELETE`.
 
-Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`. When a limit is reached, it also
-has `retry_at`, the time to try again.
+Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`. When a
+daily or hourly limit is reached, it also has `retry_at`, the time to try again.
 
 ## Run it
 

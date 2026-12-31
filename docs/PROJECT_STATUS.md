@@ -4,7 +4,7 @@ Last verified: 2026-12-22. Update this file at the end of each milestone. Only l
 
 ## Checkpoint
 
-Milestone 1 is merged. **Milestone 2 is in progress** on one branch, following the spec and tickets in GitHub Issues (#3). Done so far: the interview workflow runs on PostgreSQL (#4), and people can sign up and confirm their address (#5), and log in and out (#6). Interviews are private to their owner (#7), a forgotten password can be reset (#8), an interview can be deleted (#9), spending is recorded and capped (#10), and interviews and evaluations have daily limits (#11, #12). Next: deleting an account (#13).
+Milestone 1 is merged. **Milestone 2 is in progress** on one branch, following the spec and tickets in GitHub Issues (#3). Done so far: the interview workflow runs on PostgreSQL (#4), and people can sign up and confirm their address (#5), and log in and out (#6). Interviews are private to their owner (#7), a forgotten password can be reset (#8), an interview can be deleted (#9), spending is recorded and capped (#10), interviews and evaluations have daily limits (#11, #12), and an account can be deleted (#13). Next: the clean-up command (#14).
 
 PostgreSQL starts empty. The four existing interviews are still in SQLite until they are imported (#15 and #16).
 
@@ -22,6 +22,7 @@ PostgreSQL starts empty. The four existing interviews are still in SQLite until 
 | Record what every OpenAI call cost, and stop new interviews at the monthly cap | Automated tests |
 | Three new interviews per account per day, and five evaluation attempts per answer, one at a time | Automated tests |
 | Delete an interview for good, even while an answer is being evaluated | Automated tests |
+| Delete an account with everything in it, even during an OpenAI call. Its spending stays, without a link to it | Automated tests |
 | Interviews are private to the account that created them | Automated tests of every interview endpoint, and by hand with two accounts on a running server |
 | Overlapping requests: double submission, cancelling or ending during an evaluation | Automated tests, and simultaneous requests to a running server |
 | Timeouts, limited retries, and logs without candidate text | Automated tests against a fake network |

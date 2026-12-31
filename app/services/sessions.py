@@ -28,15 +28,13 @@ class NewLogin:
     token: str  # Goes into the cookie. Only its hash is saved, so it cannot be read again.
 
 
-def log_in(
-    db: Session,
-    clock: Clock,
-    *,
-    email: str,
-    password: str,
-    network_address: str,
-    old_token: str | None = None,
-) -> NewLogin:
+def verify_credentials(
+    db: Session, clock: Clock, *, email: str, password: str, network_address: str
+) -> Account | None:
+    """Return the account, locked, or None if the address or password is wrong.
+
+    The caller commits. Failures count towards the login limit, whatever the password is for.
+    """
     # Counted as a failure before checking, and taken back on success. Counting afterwards would
     # let many simultaneous guesses all pass the limit.
     attempt = count_or_refuse(
@@ -52,8 +50,7 @@ def log_in(
 
     checked_hash = account.password_hash if account else None
     if not verify_password(checked_hash, password):
-        raise InvalidCredentialsError("The email address or password is wrong.")
-    new_hash = hash_password(password) if needs_rehash(checked_hash) else None
+        return None
 
     account = db.scalar(
         select(Account)
@@ -62,16 +59,31 @@ def log_in(
         .execution_options(populate_existing=True)
     )
     if account is None or account.password_hash != checked_hash:
-        # The password was changed while we were checking the old one.
-        raise InvalidCredentialsError("The email address or password is wrong.")
-
+        return None  # The password was changed while we were checking the old one.
     db.delete(attempt)
+    return account
+
+
+def log_in(
+    db: Session,
+    clock: Clock,
+    *,
+    email: str,
+    password: str,
+    network_address: str,
+    old_token: str | None = None,
+) -> NewLogin:
+    account = verify_credentials(
+        db, clock, email=email, password=password, network_address=network_address
+    )
+    if account is None:
+        raise InvalidCredentialsError("The email address or password is wrong.")
     if account.confirmed_at is None:
         db.commit()
         # Safe to reveal: the password was right.
         raise EmailNotConfirmedError("Confirm your email address before logging in.")
-    if new_hash:
-        account.password_hash = new_hash
+    if needs_rehash(account.password_hash):
+        account.password_hash = hash_password(password)
     if old_token:
         # This browser is getting a new session, so its old one should not stay usable.
         db.execute(delete(LoginSession).where(LoginSession.token_hash == hash_token(old_token)))
