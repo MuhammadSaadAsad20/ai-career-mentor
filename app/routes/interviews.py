@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query, status
 
+from app.models import InterviewStatus
 from app.routes.dependencies import Db, Llm, Now
 from app.routes.session import CurrentAccount, require_account
 from app.schemas import (
@@ -10,8 +11,11 @@ from app.schemas import (
     InterviewCreate,
     InterviewDetail,
     InterviewPage,
+    Progress,
+    SearchText,
 )
 from app.services import interviews as service
+from app.services.progress import get_progress
 
 router = APIRouter(
     prefix="/interviews",
@@ -47,9 +51,20 @@ def list_interviews(
     db: Db,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
+    status: InterviewStatus | None = None,
+    role: Annotated[SearchText | None, Query(description="Part of the role's name")] = None,
 ):
-    items, total = service.list_interviews(db, owner, limit=limit, offset=offset)
+    items, total = service.list_interviews(
+        db, owner, limit=limit, offset=offset, status=status, role=role
+    )
     return {"items": items, "total": total, "limit": limit, "offset": offset}
+
+
+# Before the next one, which would take "progress" for an ID.
+@router.get("/progress", response_model=Progress)
+def interview_progress(owner: CurrentAccount, db: Db, clock: Now):
+    """Scores of the latest interviews for charts, and how many more can start today."""
+    return get_progress(db, clock, owner)
 
 
 @router.get("/{interview_id}", response_model=InterviewDetail, responses=NOT_FOUND)

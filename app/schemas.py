@@ -35,6 +35,11 @@ AnswerText = Annotated[
 ]
 
 
+SearchText = Annotated[
+    str, StringConstraints(max_length=100), AfterValidator(reject_null_characters)
+]
+
+
 def check_password_length(password: SecretStr) -> SecretStr:
     if not 12 <= len(password.get_secret_value()) <= 128:
         raise ValueError("Password must be 12 to 128 characters long")
@@ -165,6 +170,9 @@ class InterviewSummary(FromDatabase):
     rubric_version: int | None = Field(description="Null if scored before rubric version 1")
     overall_score: float | None
     legacy_score: float | None = Field(description="Not comparable with overall_score")
+    question_scores: list[float | None] = Field(
+        description="In question order. Null for a question without an evaluation"
+    )
     created_at: datetime
 
 
@@ -177,6 +185,28 @@ class InterviewPage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class ScoredInterview(BaseModel):
+    """An interview's overall score, and its average in each category."""
+
+    id: int
+    role: str
+    created_at: datetime
+    overall_score: float
+    technical_correctness: float
+    completeness: float
+    relevance: float
+    depth: float
+    clarity: float
+
+
+class Progress(BaseModel):
+    scored: list[ScoredInterview] = Field(
+        description="The latest interviews with the current rubric, oldest first"
+    )
+    interviews_left_today: int
+    new_day_at: datetime = Field(description="When the daily limit starts again")
 
 
 class ErrorBody(BaseModel):

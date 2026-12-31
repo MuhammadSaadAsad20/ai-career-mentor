@@ -85,6 +85,11 @@ class Interview(Base):
         order_by="Question.question_number",
     )
 
+    @property
+    def question_scores(self) -> list[float | None]:
+        answers = [question.answer for question in self.questions]
+        return [a.evaluation.score if a and a.evaluation else None for a in answers]
+
 
 class Question(Base):
     __tablename__ = "questions"

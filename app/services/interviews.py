@@ -89,12 +89,28 @@ def create_interview(
 
 
 def list_interviews(
-    db: Session, owner: Account, *, limit: int, offset: int
+    db: Session,
+    owner: Account,
+    *,
+    limit: int,
+    offset: int,
+    status: InterviewStatus | None = None,
+    role: str | None = None,
 ) -> tuple[list[Interview], int]:
-    owned = Interview.account_id == owner.id
-    total = db.scalar(select(func.count()).select_from(Interview).where(owned))
+    wanted = [Interview.account_id == owner.id]
+    if status:
+        wanted.append(Interview.status == status)
+    if role:
+        # Escaped, so that a % or _ in the search is an ordinary character.
+        wanted.append(Interview.role.icontains(role, autoescape=True))
+    total = db.scalar(select(func.count()).select_from(Interview).where(*wanted))
     page = db.scalars(
-        select(Interview).where(owned).order_by(Interview.id.desc()).limit(limit).offset(offset)
+        select(Interview)
+        .where(*wanted)
+        .options(WITH_QUESTIONS)
+        .order_by(Interview.id.desc())
+        .limit(limit)
+        .offset(offset)
     )
     return list(page), total
 
