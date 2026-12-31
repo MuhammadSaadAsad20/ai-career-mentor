@@ -2,12 +2,12 @@
 
 [![CI](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml)
 
-**Status: under construction.** The complete text interview workflow works through the API. There is
-no web app yet, and it is not ready to deploy, so run it only on your own machine.
-Speech and resume features are planned and not built.
+**Status: under construction.** The complete text interview workflow works in the browser. It is not
+ready to deploy, so run it only on your own machine. Speech and resume features are planned and not
+built.
 
-A mock-interview engine. It generates role-appropriate questions with an LLM, scores each typed
-answer against a fixed rubric, and returns structured feedback.
+A web app for practising technical interviews. It generates questions for a role with an LLM, scores
+each typed answer against a fixed rubric, and shows what worked, what to improve and a stronger answer.
 
 ## What works today
 
@@ -25,6 +25,8 @@ answer against a fixed rubric, and returns structured feedback.
   still be finished.
 - Allows three new interviews per account per day, and five evaluation attempts per answer per day,
   counted in UTC.
+- Does all of this in a web app for desktop and mobile, light and dark, with a sample interview that
+  needs no account. Unsent answers are kept in the browser, so a reload does not lose them.
 
 ## API
 
@@ -50,7 +52,7 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `POST /interviews/{id}/cancel` | Discard the interview, but keep it in the list |
 | `DELETE /interviews/{id}` | Delete the interview and everything in it for good |
 
-Interviews need a login. While logged in, send the CSRF token from `GET /account` as the
+The web app uses only this API. Interviews need a login. While logged in, send the CSRF token from `GET /account` as the
 `X-CSRF-Token` header with every `POST` and `DELETE`.
 
 Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`. When a
@@ -58,26 +60,46 @@ daily or hourly limit is reached, it also has `retry_at`, the time to try again.
 
 ## Run it
 
-Requires Python 3.11 or newer, Docker, and an OpenAI API key.
+Requires Python 3.11 or newer, Node.js 24.15 or newer, and Docker.
 
 ```bash
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
+docker compose up -d --wait
+cd web
+npm ci
+npm run build
+cd ..
+```
+
+The app sends no real email. Read what it sent, including the link that confirms your address, in the
+local mailbox at http://127.0.0.1:8025.
+
+### Try it without paying
+
+```bash
+python scripts/demo.py
+```
+
+This opens the whole app at http://127.0.0.1:8001 with canned questions and feedback. It needs no API
+key, and keeps its data in a database of its own.
+
+### Use the real AI
+
+```bash
 copy .env.example .env
 ```
 
-Add your key to `.env`. Then start PostgreSQL and the local mailbox, create or update the tables, and
-start the server:
+Add your OpenAI API key to `.env`. Then create or update the tables and start the server:
 
 ```bash
-docker compose up -d --wait
 python -m alembic upgrade head
 python -m uvicorn app.main:app --reload
 ```
 
-The app sends no real email. Read what it sent, including confirmation codes, in the local mailbox at
-http://127.0.0.1:8025.
+Open http://localhost:8000. If you use another address, set `APP_URL` in `.env`, because the links in
+emails start with it.
 
 If your browser does not stay logged in on `http://localhost`, as in Safari, add
 `SECURE_COOKIES=false` to `.env`. It has no effect on a real website.
@@ -102,16 +124,24 @@ python scripts/import_sqlite.py career_mentor.db you@example.com
 
 It only reads the file, compares every record afterwards, and changes nothing if there is any problem.
 
+### Change the web app
+
+With the server running, run `npm run dev` in `web` and open http://localhost:5173, which shows changes
+at once. Run `npm run build` to update what the server shows.
+
 ## Tests
 
 ```bash
 docker compose up -d --wait
 pip install pytest httpx
 python -m pytest tests -q
+cd web
+npm test
 ```
 
 The tests run the whole workflow with a fake LLM, on temporary PostgreSQL databases that they create
-and delete. They never touch your interviews, need no API key and make no paid calls. CI runs them on every push.
+and delete. They never touch your interviews, need no API key and make no paid calls. The web app's tests
+use a fake server. CI runs all of them on every push.
 
 ## Project docs
 

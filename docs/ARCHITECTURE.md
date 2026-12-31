@@ -5,6 +5,9 @@ Terms such as Level, Rubric and Overall Score are defined in [GLOSSARY.md](../GL
 ## Today
 
 ```
+web/                          React + TypeScript, built into web/dist
+   |  same origin, session cookie, /api/v1
+   v
 app/main.py                   FastAPI app, error responses
    v
 app/routes/                   HTTP only: parse, respond
@@ -28,7 +31,24 @@ A route that needs a login asks for the current session, and gets `401` returned
 
 Services never decide who is logged in. Routes pass them the owner, and every interview query includes it. Another account's interview is therefore simply not found, and the response is the same `404` as for one that does not exist.
 
-`scripts/` holds commands for the owner: showing the interviews and this month's spending, cleaning up, and importing the old SQLite database. They use the same services as the routes.
+### Web app
+
+FastAPI serves the built files itself (`app/web.py`), so the page and the API share one origin. That needs no CORS, and the session cookie never has to work across websites. Every address that is not part of the API returns the same page, whose router then shows the right screen. The page's security policy allows only our own scripts and styles.
+
+| File in `web/src` | Purpose |
+|---|---|
+| `api.ts` | The only code that talks to the server: types, CSRF token, readable errors |
+| `queries.ts` | Server data shared between screens (TanStack Query), so nothing copies it into its own state |
+| `App.tsx`, `pages/` | The addresses and their screens |
+| `components/` | What several screens share |
+| `drafts.ts` | Unsent answers, kept in the browser and removed at logout |
+| `sample.ts` | The sample interview, which needs no server |
+
+The types in `api.ts` are written by hand and follow `app/schemas.py`, so change both together. The rubric's weights are copied in `rubric.json`, and a test compares them with the server's.
+
+Links in emails carry their code after a `#`. Browsers never send that part to a server, so it stays out of logs. Opening a link changes nothing until the person presses the button, because mail programs open links by themselves.
+
+`scripts/` holds commands for the owner: showing the interviews and this month's spending, cleaning up, and importing the old SQLite database. They use the same services as the routes. `scripts/demo.py` runs the whole app with a stand-in for OpenAI and a database of its own.
 
 ### Spending
 

@@ -19,7 +19,7 @@ Technical interviews only, five questions each. Feedback appears after each answ
 - Test the whole workflow with a fake LLM.
 - Retire the CLI once the API covers it.
 
-### Milestone 2: accounts and PostgreSQL (in review)
+### Milestone 2: accounts and PostgreSQL (merged, the owner's import is left)
 
 - Move to PostgreSQL, with Docker Compose for local use.
 - Email and password (Argon2id), email verification, password reset, and server-side sessions with CSRF protection.
@@ -28,14 +28,14 @@ Technical interviews only, five questions each. Feedback appears after each answ
 - Three new interviews per user per day, and a $10 monthly spending cap. At the cap, started interviews can still finish.
 - Interview and account deletion. Remove unverified accounts after 7 days.
 
-### Milestone 3: web app (next)
+### Milestone 3: web app (in review)
 
 - React, TypeScript, Vite and Tailwind.
 - Sign-up, login, interview setup, live interview, results, history and settings.
-- A public read-only sample interview: a real one, labelled as a sample.
+- A public read-only sample interview, labelled as a sample. For now it is written by hand and says so, because no interview with the real AI exists under rubric version 1. Replace it with a real one before launch.
 - A clear notice at sign-up that answers are sent to OpenAI.
 
-### Milestone 4: launch
+### Milestone 4: launch (next)
 
 - Deploy to Render with managed PostgreSQL, a custom domain, and email through Resend.
 - Error reporting, health and readiness checks, backups.
