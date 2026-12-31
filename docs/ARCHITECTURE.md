@@ -28,6 +28,8 @@ A route that needs a login asks for the current session, and gets `401` returned
 
 Services never decide who is logged in. Routes pass them the owner, and every interview query includes it. Another account's interview is therefore simply not found, and the response is the same `404` as for one that does not exist.
 
+`scripts/` holds commands for the owner: showing the interviews and this month's spending, cleaning up, and importing the old SQLite database. They use the same services as the routes.
+
 ### Spending
 
 `app/services/usage.py` records every LLM call in the `llm_usage` table:

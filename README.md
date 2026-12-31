@@ -91,8 +91,16 @@ sessions, codes and sign-in attempts. Run it whenever you like. Nothing runs it 
 `docker compose stop` stops both and keeps your interviews. `docker compose down --volumes` deletes the
 data for good.
 
-Older versions kept interviews in a SQLite file, `career_mentor.db`. This version does not read or
-change it. A command to import it is planned, so keep the file.
+### Import interviews from an older version
+
+Older versions kept interviews in a SQLite file, `career_mentor.db`. To copy them into PostgreSQL, sign
+up and confirm your address, then run this once, before creating any interview:
+
+```bash
+python scripts/import_sqlite.py career_mentor.db you@example.com
+```
+
+It only reads the file, compares every record afterwards, and changes nothing if there is any problem.
 
 ## Tests
 

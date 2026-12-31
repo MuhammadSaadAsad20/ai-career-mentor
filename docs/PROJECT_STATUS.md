@@ -4,9 +4,9 @@ Last verified: 2026-12-22. Update this file at the end of each milestone. Only l
 
 ## Checkpoint
 
-Milestone 1 is merged. **Milestone 2 is in progress** on one branch, following the spec and tickets in GitHub Issues (#3). Done so far: the interview workflow runs on PostgreSQL (#4), and people can sign up and confirm their address (#5), and log in and out (#6). Interviews are private to their owner (#7), a forgotten password can be reset (#8), an interview can be deleted (#9), spending is recorded and capped (#10), interviews and evaluations have daily limits (#11, #12), an account can be deleted (#13), and a command removes unconfirmed accounts and expired records (#14). Next: the import command (#15).
+Milestone 1 is merged. **Milestone 2 is in progress** on one branch, following the spec and tickets in GitHub Issues (#3). Done so far: the interview workflow runs on PostgreSQL (#4), and people can sign up and confirm their address (#5), and log in and out (#6). Interviews are private to their owner (#7), a forgotten password can be reset (#8), an interview can be deleted (#9), spending is recorded and capped (#10), interviews and evaluations have daily limits (#11, #12), an account can be deleted (#13), a command removes unconfirmed accounts and expired records (#14), and another imports the old interviews (#15). Left: the owner's part, moving the real data and trying everything by hand (#16).
 
-PostgreSQL starts empty. The four existing interviews are still in SQLite until they are imported (#15 and #16).
+PostgreSQL starts empty. The four existing interviews are still in SQLite until the owner imports them (#16).
 
 ## Working
 
@@ -24,6 +24,7 @@ PostgreSQL starts empty. The four existing interviews are still in SQLite until 
 | Delete an interview for good, even while an answer is being evaluated | Automated tests |
 | Delete an account with everything in it, even during an OpenAI call. Its spending stays, without a link to it | Automated tests |
 | `scripts/clean_up.py` removes accounts left unconfirmed for 7 days, and expired sessions, codes and attempts | Automated tests |
+| `scripts/import_sqlite.py` copies interviews from the old SQLite database into one account | Automated tests with sample data in the old schema |
 | Interviews are private to the account that created them | Automated tests of every interview endpoint, and by hand with two accounts on a running server |
 | Overlapping requests: double submission, cancelling or ending during an evaluation | Automated tests, and simultaneous requests to a running server |
 | Timeouts, limited retries, and logs without candidate text | Automated tests against a fake network |
