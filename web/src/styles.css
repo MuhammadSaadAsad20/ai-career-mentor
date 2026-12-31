@@ -1,0 +1,153 @@
+@import "tailwindcss";
+@import "@fontsource/young-serif/400.css";
+@import "@fontsource-variable/schibsted-grotesk/wght.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Plum ink, and marigold like a highlighter pen. Marigold marks only "you are here" and
+   the most important words. */
+:root {
+  color-scheme: light;
+  --page: #f4f3f7;
+  --surface: #ffffff;
+  --ink: #241626;
+  --soft: #635768;
+  --line: #dcd7e1;
+  --control: #8b7f91;
+  --plum: #5b1e4b;
+  --plum-strong: #431236;
+  --on-plum: #ffffff;
+  --mark: #ffc53d;
+  --bar: #7a2f66;
+  --track: #e9e3ec;
+  --good: #1a6b4f;
+  --bad: #a92a1f;
+  --bad-soft: #fbe9e6;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #191319;
+  --surface: #231b24;
+  --ink: #f4edf3;
+  --soft: #b8a9b8;
+  --line: #3d313e;
+  --control: #87768a;
+  --plum: #ffc53d;
+  --plum-strong: #ffd674;
+  --on-plum: #241626;
+  --mark: #7a5a10;
+  --bar: #d58cc0;
+  --track: #382c39;
+  --good: #7fd0b0;
+  --bad: #ff9d8f;
+  --bad-soft: #42211f;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-control: var(--control);
+  --color-plum: var(--plum);
+  --color-plum-strong: var(--plum-strong);
+  --color-on-plum: var(--on-plum);
+  --color-mark: var(--mark);
+  --color-bar: var(--bar);
+  --color-track: var(--track);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  /* The interviewer speaks in the serif. Everything else is the sans. */
+  --font-voice: "Young Serif", Georgia, serif;
+  --font-sans: "Schibsted Grotesk Variable", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--page);
+    color: var(--ink);
+    font-size: 106.25%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    line-height: 1.45;
+    font-kerning: normal;
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    hyphens: none;
+  }
+  p,
+  li {
+    text-wrap: pretty;
+  }
+  a,
+  button,
+  summary,
+  input,
+  select,
+  label {
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--plum);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  main:focus {
+    outline: none;
+  }
+}
+
+@utility link {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+/* Text from a candidate or the evaluator: keep its line breaks, and break very long words. */
+@utility written {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@utility marked {
+  background: linear-gradient(transparent 58%, var(--mark) 58%, var(--mark) 92%, transparent 92%);
+  box-decoration-break: clone;
+}
+
+.bar {
+  transform-origin: left;
+  transition: transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@starting-style {
+  .bar {
+    transform: scaleX(0);
+  }
+}
+
+dialog::backdrop {
+  background: rgb(25 15 26 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
