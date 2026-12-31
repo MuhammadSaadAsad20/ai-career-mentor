@@ -4,7 +4,7 @@ Last verified: 2026-12-22. Update this file at the end of each milestone. Only l
 
 ## Checkpoint
 
-Milestone 1 is merged. **Milestone 2 is in progress** on one branch, following the spec and tickets in GitHub Issues (#3). Done so far: the interview workflow runs on PostgreSQL (#4), and people can sign up and confirm their address (#5), and log in and out (#6). Interviews are private to their owner (#7), a forgotten password can be reset (#8), an interview can be deleted (#9), spending is recorded and capped (#10), interviews and evaluations have daily limits (#11, #12), and an account can be deleted (#13). Next: the clean-up command (#14).
+Milestone 1 is merged. **Milestone 2 is in progress** on one branch, following the spec and tickets in GitHub Issues (#3). Done so far: the interview workflow runs on PostgreSQL (#4), and people can sign up and confirm their address (#5), and log in and out (#6). Interviews are private to their owner (#7), a forgotten password can be reset (#8), an interview can be deleted (#9), spending is recorded and capped (#10), interviews and evaluations have daily limits (#11, #12), an account can be deleted (#13), and a command removes unconfirmed accounts and expired records (#14). Next: the import command (#15).
 
 PostgreSQL starts empty. The four existing interviews are still in SQLite until they are imported (#15 and #16).
 
@@ -23,6 +23,7 @@ PostgreSQL starts empty. The four existing interviews are still in SQLite until 
 | Three new interviews per account per day, and five evaluation attempts per answer, one at a time | Automated tests |
 | Delete an interview for good, even while an answer is being evaluated | Automated tests |
 | Delete an account with everything in it, even during an OpenAI call. Its spending stays, without a link to it | Automated tests |
+| `scripts/clean_up.py` removes accounts left unconfirmed for 7 days, and expired sessions, codes and attempts | Automated tests |
 | Interviews are private to the account that created them | Automated tests of every interview endpoint, and by hand with two accounts on a running server |
 | Overlapping requests: double submission, cancelling or ending during an evaluation | Automated tests, and simultaneous requests to a running server |
 | Timeouts, limited retries, and logs without candidate text | Automated tests against a fake network |
@@ -37,6 +38,7 @@ PostgreSQL starts empty. The four existing interviews are still in SQLite until 
 
 - Emails are limited per address, but one visitor can still sign up many different addresses. Add a limit per network address before launch.
 - Behind a hosting provider's proxy, every visitor can seem to have the same network address, and failed logins would be counted together. Configure trusted proxies when deploying (Milestone 4).
+- Nothing runs the clean-up command automatically. Schedule it when deploying (Milestone 4).
 - Emails are sent only through a local mailbox. Sending real ones belongs to Milestone 4.
 
 ## Existing data

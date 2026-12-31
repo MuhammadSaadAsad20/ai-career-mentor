@@ -10,6 +10,9 @@ from app.clock import Clock
 from app.errors import RateLimitedError
 from app.models import RateLimitEvent
 
+# Older events are deleted by app/services/cleanup.py.
+LONGEST_WINDOW = timedelta(days=1)
+
 
 def count_or_refuse(
     db: Session, clock: Clock, *, action: str, key: str, limit: int, window: timedelta
@@ -21,6 +24,8 @@ def count_or_refuse(
 
     Delete the returned event if the action turns out not to count.
     """
+    if window > LONGEST_WINDOW:
+        raise ValueError("The window is longer than events are kept.")
     # Hashed because the key can be the email address of somebody without an account.
     key_hash = hashlib.sha256(f"{action}:{key}".encode()).hexdigest()
     db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key_hash, 0))))

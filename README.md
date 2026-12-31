@@ -85,6 +85,9 @@ If your browser does not stay logged in on `http://localhost`, as in Safari, add
 To see this month's OpenAI spending, run `python scripts/show_spending.py`. The app calculates it from
 the prices in `app/config.py`, so also set a limit in the OpenAI dashboard, in case of a bug here.
 
+`python scripts/clean_up.py` removes accounts that were not confirmed within 7 days, and expired
+sessions, codes and sign-in attempts. Run it whenever you like. Nothing runs it automatically yet.
+
 `docker compose stop` stops both and keeps your interviews. `docker compose down --volumes` deletes the
 data for good.
 
