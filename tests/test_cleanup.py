@@ -97,7 +97,7 @@ def test_attempts_are_kept_while_they_count(client, candidate, clean, clock):
     clean()
     assert_error(client.post(f"{AUTH}/login", json=wrong), 429, "rate_limited")
     clock.advance(days=1)
-    assert clean()[3] == 11  # And the sign-up email.
+    assert clean()[3] == 12  # And the sign-up email, for its address and for its network.
 
 
 def test_running_it_twice_is_safe(client, candidate, clean, clock):

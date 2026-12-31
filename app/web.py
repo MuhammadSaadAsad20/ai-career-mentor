@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.routing import APIRoute
 from starlette.routing import Match
 
-from app.config import PROJECT_ROOT
+from app.config import PROJECT_ROOT, get_settings
 
 DIST = PROJECT_ROOT / "web" / "dist"
 
@@ -24,6 +24,8 @@ PAGE_HEADERS = {
     # Always ask for the newest page. It names the current scripts, which never change.
     "Cache-Control": "no-cache",
 }
+# For the real website only: from the first visit on, browsers refuse to open it without HTTPS.
+HTTPS_ONLY = {"Strict-Transport-Security": "max-age=31536000"}
 # Their names contain a hash of their contents.
 ASSET_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -59,4 +61,4 @@ def web_app(path: str) -> Response:
             status_code=503,
             media_type="text/plain",
         )
-    return FileResponse(page, headers=PAGE_HEADERS)
+    return FileResponse(page, headers=PAGE_HEADERS | (HTTPS_ONLY if get_settings().is_public else {}))

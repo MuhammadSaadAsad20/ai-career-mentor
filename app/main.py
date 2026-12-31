@@ -5,10 +5,14 @@ from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from app.config import get_settings
+from app.error_reports import start_error_reports
 from app.errors import (
     AppError,
     ConflictError,
@@ -26,6 +30,7 @@ from app.errors import (
     SpendingCapError,
 )
 from app.routes import account, auth, interviews
+from app.routes.dependencies import Db
 from app.routes.origin import require_same_origin
 from app.routes.session import find_current_session
 from app.web import router as web_router
@@ -35,7 +40,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    get_settings()  # Refuse to start with wrong settings, rather than fail on a request later.
+    # Refuse to start with wrong settings, rather than fail on a request later.
+    start_error_reports(get_settings())
     yield
 
 
@@ -44,6 +50,8 @@ app = FastAPI(
     title="AI Career Mentor",
     description="Practise job interviews and get AI-assisted feedback.",
     version="1.0.0",
+    docs_url=None,  # See api_docs below.
+    redoc_url=None,
 )
 
 # These checks run for every endpoint, so a new one cannot forget them.
@@ -116,7 +124,26 @@ def handle_unexpected_error(_request: Request, _exc: Exception) -> JSONResponse:
 
 @app.get("/health", tags=["health"])
 def health_check() -> dict[str, str]:
+    """The app is running. The hosting provider restarts it if this stops answering."""
     return {"status": "healthy"}
+
+
+@app.get("/health/ready", tags=["health"], response_model=dict[str, str])
+def readiness_check(db: Db):
+    """The app can also reach its database. For monitoring: a restart would not repair that."""
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        return error_response(503, "database_unavailable", "The database cannot be reached.")
+    return {"status": "ready"}
+
+
+@app.get("/docs", include_in_schema=False)
+def api_docs():
+    # This page loads scripts from another website, which could then act as a logged-in visitor.
+    if get_settings().is_public:
+        raise HTTPException(404, "Not Found")
+    return get_swagger_ui_html(openapi_url=app.openapi_url, title=app.title)
 
 
 # Last, because it answers every address that nothing above did.

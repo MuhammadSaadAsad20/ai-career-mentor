@@ -6,14 +6,12 @@ from typing import Annotated
 
 from fastapi import Depends, Header, Request, Response
 
-from app.config import get_settings
+from app.config import LOCAL_HOSTS, get_settings
 from app.errors import InvalidCSRFTokenError, NotLoggedInError
 from app.models import Account, LoginSession
 from app.routes.dependencies import Db, Now
 from app.routes.origin import SAFE_METHODS
 from app.services import sessions as service
-
-LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 def cookie_settings(request: Request) -> dict:
@@ -84,8 +82,11 @@ CurrentAccount = Annotated[Account, Depends(require_account)]
 
 
 def network_address(request: Request) -> str:
-    """Whose failed logins to count together."""
+    """Whose failed logins and requested emails to count together."""
     host = request.client.host if request.client else "unknown"
+    # Behind a proxy, that is the proxy's own address, the same for every visitor.
+    if header := get_settings().client_ip_header:
+        host = request.headers.get(header, host).strip()
     try:
         address = ipaddress.ip_address(host)
     except ValueError:

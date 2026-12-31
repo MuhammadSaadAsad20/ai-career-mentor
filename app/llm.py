@@ -173,7 +173,8 @@ class OpenAIClient:
                 "The AI service is unavailable or returned an invalid result.", tokens
             ) from exc
         finally:
-            logger.info(
+            logger.log(
+                logging.INFO if outcome == "ok" else logging.ERROR,
                 "llm_call operation=%s model=%s outcome=%s latency_ms=%d "
                 "input_tokens=%s output_tokens=%s",
                 operation,

@@ -15,7 +15,8 @@ def build_engine(url: str) -> Engine:
         # Replaces connections that died while idle, for example when PostgreSQL restarted.
         pool_pre_ping=True,
         # PostgreSQL returns times in the connection's time zone. Always use UTC.
-        connect_args={"options": "-c timezone=UTC"},
+        # Give up on an unreachable server after five seconds, not after minutes.
+        connect_args={"options": "-c timezone=UTC", "connect_timeout": 5},
     )
 
 
