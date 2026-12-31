@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     smtp_port: int = 1025
     email_from: str = "AI Career Mentor <no-reply@localhost>"
 
+    # Where people open the web app. Links in emails start with it.
+    app_url: str = "http://localhost:8000"
+
     # Browsers send Secure cookies only over HTTPS. Most also allow http://localhost, but Safari
     # does not. Turning this off has an effect only on this computer: see app/routes/session.py.
     secure_cookies: bool = True
@@ -75,6 +78,13 @@ class Settings(BaseSettings):
             # Do not quote the URL: it can contain a password.
             raise ValueError("DATABASE_URL must start with postgresql+psycopg://")
         return url
+
+    @field_validator("app_url")
+    @classmethod
+    def require_web_address(cls, url: str) -> str:
+        if not url.startswith(("http://", "https://")):
+            raise ValueError("APP_URL must start with http:// or https://")
+        return url.rstrip("/")
 
     @field_validator("openai_model")
     @classmethod

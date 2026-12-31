@@ -10,6 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.clock import Clock
+from app.config import get_settings
 from app.emails import Email, QueueEmail
 from app.errors import InvalidCredentialsError
 from app.models import Account, Interview, TokenPurpose
@@ -134,6 +135,11 @@ def _send_confirmation(
 # such as "Win a prize at evil.example" would turn our email into their advert.
 
 
+def _link(page: str, token: str) -> str:
+    # After a #, because browsers never send that part to a server, so it stays out of logs.
+    return f"{get_settings().app_url}/{page}#code={token}"
+
+
 def _confirmation(to: str, token: str) -> Email:
     return Email(
         to=to,
@@ -141,13 +147,17 @@ def _confirmation(to: str, token: str) -> Email:
         body=f"""\
 Someone used this address to sign up for AI Career Mentor.
 
-If it was you, confirm your address with this code:
+If it was you, open this link to confirm your address:
+
+{_link("confirm", token)}
+
+You can also enter this code yourself:
 
 {token}
 
-The code works once and expires in 24 hours.
+It works once and expires in 24 hours.
 
-If it was not you, ignore this email. Without the code, the account cannot be used.
+If it was not you, ignore this email. Without the link or code, the account cannot be used.
 """,
     )
 
@@ -159,11 +169,15 @@ def _password_reset(to: str, token: str) -> Email:
         body=f"""\
 Someone asked to reset the password of your AI Career Mentor account.
 
-If it was you, choose a new password with this code:
+If it was you, open this link to choose a new password:
+
+{_link("reset-password", token)}
+
+You can also enter this code yourself:
 
 {token}
 
-The code works once and expires in 1 hour. Using it logs you out on every device.
+It works once and expires in 1 hour. Using it logs you out on every device.
 
 If it was not you, ignore this email. Your password has not changed.
 """,

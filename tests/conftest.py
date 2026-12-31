@@ -173,7 +173,7 @@ AUTH = "/api/v1/auth"
 
 
 def code_in(email: Email) -> str:
-    return re.search(r"^\S{40,}$", email.body, re.MULTILINE).group()
+    return re.search(r"^[\w-]{40,}$", email.body, re.MULTILINE).group()
 
 
 def log_in(browser: TestClient, details: dict) -> None:
