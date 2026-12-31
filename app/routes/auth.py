@@ -53,7 +53,7 @@ Emails = Annotated[QueueEmail, Depends(get_email_queue)]
     status_code=status.HTTP_202_ACCEPTED,
     responses=RATE_LIMITED,
 )
-def sign_up(body: SignUp, db: Db, clock: Now, queue_email: Emails):
+def sign_up(body: SignUp, request: Request, db: Db, clock: Now, queue_email: Emails):
     """Create an account and email a confirmation code.
 
     The response is the same if the address already has an account.
@@ -65,6 +65,7 @@ def sign_up(body: SignUp, db: Db, clock: Now, queue_email: Emails):
         name=body.name,
         email=body.email,
         password=body.password.get_secret_value(),
+        network_address=network_address(request),
     )
     return Message(message="Check your email to continue.")
 
@@ -82,12 +83,16 @@ def verify_email(body: TokenRequest, db: Db, clock: Now):
     status_code=status.HTTP_202_ACCEPTED,
     responses=RATE_LIMITED,
 )
-def resend_verification(body: EmailRequest, db: Db, clock: Now, queue_email: Emails):
+def resend_verification(
+    body: EmailRequest, request: Request, db: Db, clock: Now, queue_email: Emails
+):
     """Email another confirmation code, which cancels the earlier one.
 
     The response is the same if there is no account waiting for confirmation.
     """
-    service.resend_confirmation(db, clock, queue_email, email=body.email)
+    service.resend_confirmation(
+        db, clock, queue_email, email=body.email, network_address=network_address(request)
+    )
     return Message(message="If this address is waiting for confirmation, an email is on its way.")
 
 
@@ -97,12 +102,16 @@ def resend_verification(body: EmailRequest, db: Db, clock: Now, queue_email: Ema
     status_code=status.HTTP_202_ACCEPTED,
     responses=RATE_LIMITED,
 )
-def forgot_password(body: EmailRequest, db: Db, clock: Now, queue_email: Emails):
+def forgot_password(
+    body: EmailRequest, request: Request, db: Db, clock: Now, queue_email: Emails
+):
     """Email a code for choosing a new password, which cancels the earlier one.
 
     The response is the same if the address has no account.
     """
-    service.request_password_reset(db, clock, queue_email, email=body.email)
+    service.request_password_reset(
+        db, clock, queue_email, email=body.email, network_address=network_address(request)
+    )
     return Message(message="If this address has an account, an email is on its way.")
 
 

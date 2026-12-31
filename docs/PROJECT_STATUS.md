@@ -4,7 +4,7 @@ Last verified: 2026-12-31. Update this file at the end of each milestone. Only l
 
 ## Checkpoint
 
-Milestones 1 and 2 are merged. **Milestone 3** (web app) is finished and in review. Milestone 4, the launch, is next.
+Milestones 1 to 3 are merged. The code for **Milestone 4** (launch) is finished and in review. **Nothing is online yet:** the owner launches it with [DEPLOYMENT.md](DEPLOYMENT.md).
 
 Part of Milestone 2 still needs the owner (#16): sign up, import the four real interviews, which are still only in SQLite, and set a spending limit in the OpenAI dashboard.
 
@@ -37,21 +37,30 @@ Part of Milestone 2 still needs the owner (#16): sign up, import the four real i
 | Timeouts, limited retries, and logs without candidate text | Automated tests against a fake network |
 | Migration of the four existing interviews to the Milestone 1 schema | Automated tests, then every field compared with the backup after migrating the real database |
 
+| The container: builds, runs without root rights, holds no secrets or databases, migrates, starts, and cleans up | By hand with Docker, and in CI |
+| It refuses to start as a public website with missing or unsafe settings | Automated tests, and by hand in the container |
+| 120 sign-ups, 70 at a time, on a server as small as Render's (512 MB, half a CPU): all succeed, with at most 181 MB used | By hand in the container. Before a fix, the same test killed the server |
+| Emails with a password over TLS, and only to a server with a trusted certificate | Automated tests, and by hand with a local mail server that requires both |
+| 40 running requests finish when the server is told to stop | By hand in the container |
+| Visitors behind a proxy are told apart, and cannot fake their address | Automated tests, and `scripts/check_site.py` against a stand-in for the proxy |
+| At most 20 emails per hour for one network address | Automated tests |
+| Error reports without messages, variables or requests | Automated tests that read what would be sent |
+| Restoring a backup | By hand: the demo database, in the format of Render's exports. Every interview, answer and evaluation was the same |
+| `render.yaml` | Checked against Render's published schema |
+
 ## Not verified
 
+- Everything that needs the real services: Render, a real domain, Resend, Sentry, and which header Render puts the visitor's address in.
 - Live OpenAI calls, for generation or evaluation. The prompts and the output format have not been tried on the real model.
 - How well the prompt resists injection in practice. Tests prove only that candidate text is kept out of the instructions.
-
 - The web app in Safari and Firefox, on a real phone, and with a screen reader.
 
 ## Known problems
 
 - The sample interview was written by hand and says so. Replace it with a real one after the first interviews with the real model.
-- Emails are limited per address, but one visitor can still sign up many different addresses. Add a limit per network address before launch.
-- Behind a hosting provider's proxy, every visitor can seem to have the same network address, and failed logins would be counted together. Configure trusted proxies when deploying (Milestone 4).
+- Resend's free plan sends 100 emails a day. Five networks at their limit would use that up, and nobody could sign up until the next day.
 - Somebody who deletes their account and signs up again gets three new interviews on the same day. The monthly cap still limits the cost.
-- Nothing runs the clean-up command automatically. Schedule it when deploying (Milestone 4).
-- Emails are sent only through a local mailbox. Sending real ones belongs to Milestone 4.
+- There is no privacy page. The sign-up form says that answers go to OpenAI, but visitors should also learn what is stored, for how long, and whom to ask. Add one before inviting strangers.
 
 ## Existing data
 

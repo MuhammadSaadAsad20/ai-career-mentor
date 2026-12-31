@@ -1,0 +1,67 @@
+# Everything that runs on Render. See docs/DEPLOYMENT.md.
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+
+services:
+  - type: web
+    name: ai-career-mentor
+    runtime: docker
+    plan: 0.5c-512mb
+    region: frankfurt
+    branch: main
+    # Deploy a merge only after its tests pass.
+    autoDeployTrigger: checksPass
+    # Runs before the new version gets visitors. If it fails, the old version stays online.
+    preDeployCommand: python -m alembic upgrade head
+    healthCheckPath: /health
+    # Longer than the slowest call to OpenAI, so that a deployment does not cut off feedback.
+    maxShutdownDelaySeconds: 90
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-career-mentor-db
+          property: connectionString
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      - key: SMTP_HOST
+        value: smtp.resend.com
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_TLS
+        value: "true"
+      - key: SMTP_USERNAME
+        value: resend
+      # Render asks for these when the Blueprint is created. They never belong in this file.
+      - key: APP_URL
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+
+  - type: cron
+    name: ai-career-mentor-clean-up
+    runtime: docker
+    plan: 0.5c-512mb
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass
+    schedule: "30 3 * * *" # UTC
+    dockerCommand: python scripts/clean_up.py
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ai-career-mentor-db
+          property: connectionString
+
+databases:
+  - name: ai-career-mentor-db
+    plan: 0.1c-256mb
+    region: frankfurt
+    postgresMajorVersion: "18"
+    # Reachable only from the services above, not from the internet.
+    ipAllowList: []
+    diskSizeGB: 1 # It can grow later, but never shrink.

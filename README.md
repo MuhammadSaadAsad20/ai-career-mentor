@@ -121,7 +121,7 @@ To see this month's OpenAI spending, run `python scripts/show_spending.py`. The 
 the prices in `app/config.py`, so also set a limit in the OpenAI dashboard, in case of a bug here.
 
 `python scripts/clean_up.py` removes accounts that were not confirmed within 7 days, and expired
-sessions, codes and sign-in attempts. Run it whenever you like. Nothing runs it automatically yet.
+sessions, codes and sign-in attempts. Run it whenever you like. On the website it runs every night.
 
 `docker compose stop` stops both and keeps your interviews. `docker compose down --volumes` deletes the
 data for good.
@@ -136,6 +136,16 @@ python scripts/import_sqlite.py career_mentor.db you@example.com
 ```
 
 It only reads the file, compares every record afterwards, and changes nothing if there is any problem.
+
+### Put it online
+
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) explains how to launch it on Render, what that costs, and how
+to back it up. To run the same container here, without an OpenAI key:
+
+```bash
+docker build -t ai-career-mentor .
+docker run --rm --network ai-career-mentor_default -p 127.0.0.1:8002:10000 -e APP_URL=http://localhost:8002 -e SMTP_HOST=mailbox -e DATABASE_URL=postgresql://career_mentor:career_mentor@postgres:5432/career_mentor ai-career-mentor
+```
 
 ### Change the web app
 
@@ -154,11 +164,12 @@ npm test
 
 The tests run the whole workflow with a fake LLM, on temporary PostgreSQL databases that they create
 and delete. They never touch your interviews, need no API key and make no paid calls. The web app's tests
-use a fake server. CI runs all of them on every push.
+use a fake server. CI runs all of them on every push, and builds and starts the container.
 
 ## Project docs
 
 - [Project status](docs/PROJECT_STATUS.md): what is verified, and known problems
 - [Architecture](docs/ARCHITECTURE.md): the design today and the target for version 1
+- [Deployment](docs/DEPLOYMENT.md): launching, backups and error reports
 - [Roadmap](docs/ROADMAP.md): milestones, and what comes after version 1
 - [Glossary](GLOSSARY.md) and [decision records](docs/adr/)

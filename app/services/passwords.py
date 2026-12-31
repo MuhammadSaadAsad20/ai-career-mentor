@@ -1,4 +1,5 @@
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 
 from argon2 import PasswordHasher, Type
 from argon2.exceptions import VerifyMismatchError
@@ -7,9 +8,13 @@ from argon2.exceptions import VerifyMismatchError
 # The settings are stored inside each hash, so changing them does not break old passwords.
 _hasher = PasswordHasher(memory_cost=19 * 1024, time_cost=2, parallelism=1, type=Type.ID)
 
+# Only these threads hash, and others wait for them. A thread keeps the memory it used, so hashing
+# in the 40 threads that answer requests would fill a small server, even if they took turns.
+_threads = ThreadPoolExecutor(max_workers=4, thread_name_prefix="hashing")
+
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(_normalise(password))
+    return _threads.submit(_hasher.hash, _normalise(password)).result()
 
 
 def verify_password(password_hash: str | None, password: str) -> bool:
@@ -18,7 +23,9 @@ def verify_password(password_hash: str | None, password: str) -> bool:
     Otherwise a fast answer would reveal that an address has no account.
     """
     try:
-        _hasher.verify(password_hash or _DUMMY_HASH, _normalise(password))
+        _threads.submit(
+            _hasher.verify, password_hash or _DUMMY_HASH, _normalise(password)
+        ).result()
     except VerifyMismatchError:
         return False
     return password_hash is not None

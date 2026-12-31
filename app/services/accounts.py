@@ -20,12 +20,22 @@ from app.services.sessions import end_all_sessions, verify_credentials
 from app.services.tokens import issue_token, use_token
 
 EMAILS_PER_ADDRESS = 3
+# Higher, because a whole school or office can share one network address.
+EMAILS_PER_NETWORK = 20
 EMAILS_WINDOW = timedelta(hours=1)
 
 
 def sign_up(
-    db: Session, clock: Clock, queue_email: QueueEmail, *, name: str, email: str, password: str
+    db: Session,
+    clock: Clock,
+    queue_email: QueueEmail,
+    *,
+    name: str,
+    email: str,
+    password: str,
+    network_address: str,
 ) -> None:
+    _count_for_network(db, clock, network_address)
     # Hashing is slow, so do it before taking a lock, and for every address, so that the
     # response time does not reveal which ones have an account.
     password_hash = hash_password(password)
@@ -48,7 +58,10 @@ def sign_up(
     _send_confirmation(db, clock, queue_email, account)
 
 
-def resend_confirmation(db: Session, clock: Clock, queue_email: QueueEmail, *, email: str) -> None:
+def resend_confirmation(
+    db: Session, clock: Clock, queue_email: QueueEmail, *, email: str, network_address: str
+) -> None:
+    _count_for_network(db, clock, network_address)
     account = _find_account_for_email(db, clock, email)
     if account is not None and account.confirmed_at is None:
         _send_confirmation(db, clock, queue_email, account)
@@ -63,8 +76,9 @@ def confirm_email(db: Session, clock: Clock, *, token: str) -> None:
 
 
 def request_password_reset(
-    db: Session, clock: Clock, queue_email: QueueEmail, *, email: str
+    db: Session, clock: Clock, queue_email: QueueEmail, *, email: str, network_address: str
 ) -> None:
+    _count_for_network(db, clock, network_address)
     account = _find_account_for_email(db, clock, email)
     if account is None:
         db.commit()
@@ -103,6 +117,22 @@ def delete_account(
     # Interviews first, to take locks in the same order as everywhere else. See usage.lock_account.
     db.execute(delete(Interview).where(Interview.account_id == verified.id))
     db.execute(delete(Account).where(Account.id == verified.id))
+    db.commit()
+
+
+def _count_for_network(db: Session, clock: Clock, network_address: str) -> None:
+    """Stop one visitor from sending emails to many different addresses.
+
+    Commits at once, so that visitors who share a network do not wait for each other.
+    """
+    count_or_refuse(
+        db,
+        clock,
+        action="email-network",
+        key=network_address,
+        limit=EMAILS_PER_NETWORK,
+        window=EMAILS_WINDOW,
+    )
     db.commit()
 
 
