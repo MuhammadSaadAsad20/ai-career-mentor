@@ -88,6 +88,16 @@ A reservation older than ten minutes was left by a crash and no longer blocks an
 
 When a request needs several locks, it takes them in one order: account, interview, usage record. Two requests that lock in different orders can wait for each other forever.
 
+### The public website
+
+[DEPLOYMENT.md](DEPLOYMENT.md) has the steps. One container serves the API and the web app, and `render.yaml` describes everything around it.
+
+- **Settings.** The defaults suit a computer at home. If `APP_URL` is not a local address, `app/config.py` refuses to start until every setting that matters online is there, because a wrong one would fail silently: emails that never arrive, or a login limit shared by all visitors.
+- **Health.** `/health` says that the app runs, and Render restarts it if not. `/health/ready` also tries the database, and is for monitoring. Render does not use it, because restarting the app does not repair a database.
+- **Network addresses.** Behind a proxy, every connection seems to come from the proxy. The real address arrives in a header, but visitors can send headers too. The app reads only the one in `CLIENT_IP_HEADER`, and `scripts/check_site.py` tests on the live site that it cannot be faked.
+- **Memory.** Hashing a password takes 19 MB on purpose, and each thread keeps that memory afterwards. Only four threads hash, and other requests wait for them. Without that, a burst of sign-ups filled the 512 MB of the server and killed it.
+- **Error reports.** Everything logged as an error goes to Sentry, reduced in `app/error_reports.py` to a list of allowed fields. By default, Sentry's library would send request bodies and variables, which here means candidates' answers.
+
 ## Target for version 1
 
 ```

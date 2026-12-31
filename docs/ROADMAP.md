@@ -28,17 +28,19 @@ Technical interviews only, five questions each. Feedback appears after each answ
 - Three new interviews per user per day, and a $10 monthly spending cap. At the cap, started interviews can still finish.
 - Interview and account deletion. Remove unverified accounts after 7 days.
 
-### Milestone 3: web app (in review)
+### Milestone 3: web app (done)
 
 - React, TypeScript, Vite and Tailwind.
 - Sign-up, login, interview setup, live interview, results, history and settings.
 - A public read-only sample interview, labelled as a sample. For now it is written by hand and says so, because no interview with the real AI exists under rubric version 1. Replace it with a real one before launch.
 - A clear notice at sign-up that answers are sent to OpenAI.
 
-### Milestone 4: launch (next)
+### Milestone 4: launch (code in review, the launch itself is left)
 
 - Deploy to Render with managed PostgreSQL, a custom domain, and email through Resend.
 - Error reporting, health and readiness checks, backups.
+- A limit on emails per network address, and a nightly clean-up.
+- The owner launches it with [DEPLOYMENT.md](DEPLOYMENT.md), because that needs accounts, a domain and payments.
 
 ### Version 1 is done when
 
