@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { type Interview, type Question, api } from "../api";
-import { AnswerText, Feedback } from "../components/Feedback";
-import { useDocumentTitle } from "../components/Layout";
+import { AnswerText, Feedback, RingColour } from "../components/Feedback";
+import { RoomWindow, useDocumentTitle } from "../components/Layout";
 import { Facts } from "../components/Results";
 import { Button, CONTROL, Dialog, ErrorNotice } from "../components/ui";
 import { readDraft, saveDraft } from "../drafts";
 import { useInterviewChange } from "../queries";
+import { Room } from "../room/Room";
 import { formatScore } from "../rubric";
 
 const MAX_LENGTH = 10_000;
@@ -39,26 +40,46 @@ export function LiveInterview({
     questions.find((q) => q.status === "unanswered" && q.id !== chosen.id);
   const show = (question: Question) => setSearch({ question: String(question.question_number) });
   const submittingId = submit.isPending ? submit.variables.id : null;
+  // The ring that breathes: an answer being evaluated, or else the question on the screen.
+  const waiting =
+    questions.find((q) => q.id === submittingId) ?? (chosen.status === "unanswered" ? chosen : undefined);
 
   return (
-    <div className="grid gap-x-14 gap-y-8 pt-8 lg:grid-cols-[17rem_1fr] lg:pt-12">
-      <aside className="lg:sticky lg:top-8 lg:self-start">
-        <h1 className="text-xl leading-tight font-bold wrap-anywhere">{interview.role}</h1>
-        <p className="mt-1 text-sm text-soft">
-          <Facts interview={interview} />
-        </p>
-        <nav aria-label="Questions" className="mt-5">
-          <ol className="grid grid-cols-5 gap-2 lg:grid-cols-1 lg:gap-1">
+    <div className="wrap grid gap-x-14 gap-y-8 py-4 sm:py-6 lg:grid-cols-[2fr_3fr]">
+      <RoomWindow className="flex min-h-72 flex-col justify-between gap-24 p-4 sm:p-6 lg:sticky lg:top-6 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[32rem] lg:self-start">
+        <Room
+          scores={questions.map((question) => question.answer?.evaluation?.score ?? null)}
+          waiting={waiting ? waiting.question_number - 1 : null}
+        />
+        <div className="shade-ends absolute inset-0" />
+        <div className="relative flex items-start justify-between gap-4">
+          <div>
+            <h1 className="wide text-2xl wrap-anywhere">{interview.role}</h1>
+            <p className="mt-2 text-sm text-soft">
+              <Facts interview={interview} />
+            </p>
+          </div>
+          {interview.status === "in_progress" ? (
+            <Button look="secondary" className="shrink-0 bg-page/60 text-sm max-sm:px-4" onClick={() => setEnding(true)}>
+              End interview
+            </Button>
+          ) : null}
+        </div>
+        <nav aria-label="Questions" className="relative">
+          <ol className="grid grid-cols-5 gap-1.5">
             {questions.map((question) => (
               <li key={question.id}>
                 <button
                   type="button"
                   aria-current={question.id === chosen.id ? "step" : undefined}
                   onClick={() => show(question)}
-                  className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left hover:bg-track aria-[current=step]:bg-mark aria-[current=step]:font-semibold max-lg:flex-col max-lg:justify-center max-lg:gap-0 max-lg:bg-surface max-lg:ring-1 max-lg:ring-line lg:px-3"
+                  className="group grid min-h-16 w-full content-center justify-items-center gap-0.5 rounded-xl bg-surface/85 px-1 py-2 text-center transition-colors duration-200 hover:bg-raised aria-[current=step]:bg-ink aria-[current=step]:text-page"
                 >
-                  <span>
-                    <span className="max-lg:sr-only">Question</span> {question.question_number}
+                  <span className="flex items-center gap-1.5 text-sm font-semibold">
+                    <RingColour number={question.question_number} />
+                    <span>
+                      <span className="sr-only">Question</span> {question.question_number}
+                    </span>
                   </span>
                   <Status question={question} submitting={question.id === submittingId} />
                 </button>
@@ -66,30 +87,26 @@ export function LiveInterview({
             ))}
           </ol>
         </nav>
-        {interview.status === "in_progress" ? (
-          <Button look="secondary" className="mt-5 max-lg:hidden" onClick={() => setEnding(true)}>
-            End interview
-          </Button>
-        ) : null}
-      </aside>
+      </RoomWindow>
 
-      <article key={chosen.id} className="min-w-0">
-        <h2 className="max-w-[46rem] font-voice text-2xl leading-snug sm:text-[1.9rem]">
-          <span className="mb-2 block font-sans text-sm font-semibold text-soft">
+      <article key={chosen.id} className="arrive min-w-0 pb-10 lg:pt-4">
+        <h2 className="max-w-[46rem] text-[1.6rem] leading-[1.22] font-semibold tracking-[-0.015em] sm:text-[2.1rem]">
+          <span className="mb-4 block text-sm tracking-normal text-soft">
             Question {chosen.question_number} of {questions.length}
           </span>
           <span className="written">{chosen.question_text}</span>
         </h2>
+        <Listen text={chosen.question_text} />
         <div className="mt-7 grid gap-8">
           {chosen.answer ? (
             <>
-              <AnswerText text={chosen.answer.answer_text} />
+              <AnswerText heading="h3" text={chosen.answer.answer_text} />
               {chosen.answer.evaluation ? (
                 <FreshFeedback fresh={submit.isSuccess && submit.variables.id === chosen.id}>
                   <Feedback evaluation={chosen.answer.evaluation} rubricVersion={interview.rubric_version} />
                 </FreshFeedback>
               ) : (
-                <div role="status" className="grid max-w-prose justify-items-start gap-4 rounded-lg bg-track p-5">
+                <div role="status" className="panel grid max-w-prose justify-items-start gap-4 p-6">
                   <p>
                     <strong>Your answer is saved, but it has no feedback yet.</strong> The AI service may have been
                     busy. You can carry on and come back to this question.
@@ -125,11 +142,6 @@ export function LiveInterview({
             />
           )}
         </div>
-        {interview.status === "in_progress" ? (
-          <Button look="secondary" className="mt-12 lg:hidden" onClick={() => setEnding(true)}>
-            End interview
-          </Button>
-        ) : null}
       </article>
       {ending ? <EndDialog interview={interview} onClose={() => setEnding(false)} onEnd={onFinish} /> : null}
     </div>
@@ -144,7 +156,7 @@ function Status({ question, submitting }: { question: Question; submitting: bool
       ? formatScore(score)
       : { unanswered: "To do", skipped: "Skipped", pending_evaluation: "No feedback", evaluated: "" }[question.status];
   return (
-    <span className="text-sm max-lg:text-center max-lg:text-xs max-lg:leading-tight">
+    <span className={score === undefined ? "text-xs leading-tight" : "font-semibold"}>
       {score !== undefined ? <span className="sr-only">Score </span> : null}
       {text}
     </span>
@@ -158,8 +170,8 @@ function FreshFeedback({ fresh, children }: { fresh: boolean; children: React.Re
     if (fresh) ref.current?.focus();
   }, [fresh]);
   return (
-    <section ref={ref} tabIndex={-1} aria-label="Feedback" className="scroll-mt-6 outline-none">
-      <h3 className="mb-5 text-2xl font-bold">Feedback</h3>
+    <section ref={ref} tabIndex={-1} aria-label="Feedback" className="panel arrive scroll-mt-6 p-5 outline-none sm:p-8">
+      <h3 className="sr-only">Feedback</h3>
       {children}
     </section>
   );
@@ -182,17 +194,21 @@ function AnswerForm({
   const [text, setText] = useState(() => readDraft(question.id));
   const empty = !text.trim();
   const left = MAX_LENGTH - text.length;
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
   return (
     <form
-      className="grid max-w-[46rem] gap-4"
+      className="grid max-w-[50rem] gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!empty && !blocked) onSubmit(text);
       }}
     >
-      <label htmlFor={id} className="font-semibold">
-        Your answer
-      </label>
+      <div className="flex items-baseline justify-between gap-4">
+        <label htmlFor={id} className="font-semibold">
+          Your answer
+        </label>
+        <Stopwatch questionId={question.id} />
+      </div>
       <textarea
         id={id}
         name="answer"
@@ -207,13 +223,19 @@ function AnswerForm({
           setText(event.target.value);
           saveDraft(question.id, event.target.value);
         }}
-        className={`${CONTROL} min-h-52 resize-y p-4 leading-[1.45] read-only:opacity-70`}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) event.currentTarget.form?.requestSubmit();
+        }}
+        className={`${CONTROL} min-h-60 resize-y rounded-panel p-5 text-lg leading-relaxed read-only:opacity-70`}
       />
-      <p id={`${id}-hint`} className="text-sm text-soft">
-        {left < 1000
-          ? `${left.toLocaleString()} characters left.`
-          : "Your draft is kept in this browser until you submit it."}
-      </p>
+      <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 text-sm text-soft">
+        <p id={`${id}-hint`}>
+          {left < 1000
+            ? `${left.toLocaleString()} characters left.`
+            : "Your draft is kept in this browser until you submit it."}
+        </p>
+        <p>{words === 1 ? "1 word" : `${words.toLocaleString()} words`}</p>
+      </div>
       <ErrorNotice error={error} />
       <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" busy={submitting} disabled={blocked}>
@@ -224,10 +246,67 @@ function AnswerForm({
             ? "Feedback can take up to a minute."
             : blocked
               ? "Wait until your other answer is evaluated."
-              : ""}
+              : "Or press Ctrl + Enter."}
         </p>
       </div>
     </form>
+  );
+}
+
+/** Only voices on this device. The others would send the question to the browser's maker. */
+const deviceVoice = () =>
+  window.speechSynthesis?.getVoices().find((voice) => voice.localService && voice.lang.startsWith("en"));
+
+function Listen({ text }: { text: string }) {
+  const [voice, setVoice] = useState(deviceVoice);
+  const [speaking, setSpeaking] = useState(false);
+  useEffect(() => {
+    if (!window.speechSynthesis) return;
+    const find = () => setVoice(deviceVoice()); // Browsers load the voices after the page.
+    speechSynthesis.addEventListener("voiceschanged", find);
+    return () => {
+      speechSynthesis.removeEventListener("voiceschanged", find);
+      speechSynthesis.cancel();
+    };
+  }, []);
+  if (!voice) return null;
+  return (
+    <Button
+      look="secondary"
+      className="mt-5 min-h-10 text-sm"
+      onClick={() => {
+        speechSynthesis.cancel();
+        if (speaking) return setSpeaking(false);
+        const speech = new SpeechSynthesisUtterance(text);
+        speech.voice = voice;
+        speech.onend = speech.onerror = () => setSpeaking(false);
+        speechSynthesis.speak(speech);
+        setSpeaking(true);
+      }}
+    >
+      {speaking ? "Stop reading" : "Read the question aloud"}
+    </Button>
+  );
+}
+
+/** Seconds spent on each open question. There is no limit, and a reload starts again. */
+const timeSpent = new Map<number, number>();
+
+function Stopwatch({ questionId }: { questionId: number }) {
+  const [seconds, setSeconds] = useState(() => timeSpent.get(questionId) ?? 0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      const next = (timeSpent.get(questionId) ?? 0) + 1;
+      timeSpent.set(questionId, next);
+      setSeconds(next);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [questionId]);
+  return (
+    <span role="timer" aria-label="Time on this question" className="text-sm text-soft tabular-nums">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+    </span>
   );
 }
 

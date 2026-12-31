@@ -18,7 +18,7 @@ function Crash() {
   if (!isRouteErrorResponse(error)) console.error(error);
   return (
     <div className="mx-auto grid max-w-md justify-items-start gap-4 px-4 pt-20">
-      <h1 className="font-voice text-3xl">This page stopped working</h1>
+      <h1 className="wide text-3xl">This page stopped working</h1>
       <p>Your submitted answers are safe. Reload the page to continue.</p>
       <Button onClick={() => location.reload()}>Reload page</Button>
     </div>

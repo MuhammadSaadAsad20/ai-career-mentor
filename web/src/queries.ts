@@ -1,7 +1,7 @@
 /** Server data in the page, shared between components and kept up to date. */
 
 import { QueryCache, QueryClient, MutationCache, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type Account, ApiError, type Interview, api } from "./api";
+import { type Account, ApiError, type Filters, type Interview, api } from "./api";
 import { clearDrafts } from "./drafts";
 
 export function createQueryClient(): QueryClient {
@@ -25,11 +25,15 @@ export function createQueryClient(): QueryClient {
 export const useAccount = () => useQuery({ queryKey: ["account"], queryFn: api.account });
 
 export const PAGE_SIZE = 20;
-export const useInterviews = (page: number) =>
+export const useInterviews = (page: number, filters: Filters) =>
   useQuery({
-    queryKey: ["interviews", page],
-    queryFn: () => api.interviews(PAGE_SIZE, (page - 1) * PAGE_SIZE),
+    queryKey: ["interviews", "list", page, filters],
+    queryFn: () => api.interviews(PAGE_SIZE, (page - 1) * PAGE_SIZE, filters),
+    // While a filter changes, keep showing the last list instead of an empty page.
+    placeholderData: (previous) => previous,
   });
+
+export const useProgress = () => useQuery({ queryKey: ["interviews", "progress"], queryFn: api.progress });
 
 export const useInterview = (id: number) =>
   useQuery({

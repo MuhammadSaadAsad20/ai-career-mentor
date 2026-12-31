@@ -175,7 +175,7 @@ test("text from candidates and the evaluator is shown as text, never as HTML", a
   });
   expect(await screen.findByRole("heading", { level: 1, name: attack })).toBeVisible();
   expect(screen.getAllByText(attack).length).toBeGreaterThan(2);
-  expect(container.querySelector("main img")).toBeNull();
+  expect(container.querySelector("img[src=x], [onerror]")).toBeNull();
 });
 
 test("somebody else's interview looks like one that does not exist", async () => {

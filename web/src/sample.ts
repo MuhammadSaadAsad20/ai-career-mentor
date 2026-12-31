@@ -85,6 +85,7 @@ export const SAMPLE: Interview = {
   rubric_version: 1,
   overall_score: Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 100) / 100,
   legacy_score: null,
+  question_scores: questions.map((question) => question.answer?.evaluation?.score ?? null),
   created_at: "2026-12-31T09:00:00Z",
   questions,
 };

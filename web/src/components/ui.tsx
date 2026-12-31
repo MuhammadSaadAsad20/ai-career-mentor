@@ -3,13 +3,13 @@ import { Link, type LinkProps } from "react-router";
 import { ApiError } from "../api";
 
 const LOOKS = {
-  primary: "bg-plum text-on-plum hover:bg-plum-strong active:bg-plum-strong",
-  secondary: "bg-surface text-ink ring-1 ring-control ring-inset hover:bg-track active:bg-track",
-  danger: "bg-surface text-bad ring-1 ring-bad ring-inset hover:bg-bad-soft active:bg-bad-soft",
+  primary: "bg-action text-on-action hover:bg-action-strong",
+  secondary: "text-ink ring-1 ring-control ring-inset hover:bg-ink/8",
+  danger: "text-bad ring-1 ring-bad ring-inset hover:bg-bad-soft",
 };
 const BUTTON =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-5 py-2 text-center font-semibold " +
-  "transition-colors duration-150 disabled:opacity-60";
+  "inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full px-6 py-2.5 text-center font-semibold " +
+  "transition duration-200 ease-land active:scale-[0.97] disabled:opacity-55 disabled:active:scale-100";
 
 type Look = keyof typeof LOOKS;
 
@@ -42,8 +42,8 @@ export function Spinner() {
 }
 
 export const CONTROL =
-  "w-full rounded-lg bg-surface px-3 py-2.5 text-ink ring-1 ring-control ring-inset placeholder:text-soft " +
-  "aria-invalid:ring-2 aria-invalid:ring-bad";
+  "w-full rounded-xl bg-surface px-4 py-3 text-ink ring-1 ring-control ring-inset placeholder:text-soft " +
+  "transition-shadow duration-200 hover:ring-ink aria-invalid:ring-2 aria-invalid:ring-bad";
 
 export function Field({
   label,
@@ -86,7 +86,7 @@ export function ErrorNotice({ error }: { error: Error | null }) {
   const message =
     error instanceof ApiError ? error.message : "Something went wrong on this page. Reload it, then try again.";
   return (
-    <p role="alert" className="rounded-lg bg-bad-soft px-4 py-3 text-bad">
+    <p role="alert" className="rounded-xl bg-bad-soft px-4 py-3 text-bad">
       {message}
     </p>
   );
@@ -94,15 +94,22 @@ export function ErrorNotice({ error }: { error: Error | null }) {
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
   return (
-    <p role="status" className="flex items-center gap-3 py-12 text-soft">
-      <Spinner /> {label}
-    </p>
+    <div className="wrap py-10">
+      <p role="status" className="flex items-center gap-3 text-soft">
+        <Spinner /> {label}
+      </p>
+      <div aria-hidden className="mt-8 grid animate-pulse gap-4">
+        <div className="h-64 rounded-window bg-track" />
+        <div className="h-16 rounded-panel bg-track" />
+        <div className="h-16 rounded-panel bg-track" />
+      </div>
+    </div>
   );
 }
 
 export function LoadError({ error, retry }: { error: Error; retry: () => void }) {
   return (
-    <div className="grid max-w-lg justify-items-start gap-4 py-8">
+    <div className="wrap grid justify-items-start gap-4 py-12">
       <ErrorNotice error={error} />
       <Button look="secondary" onClick={retry}>
         Try again
@@ -128,9 +135,9 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
         event.preventDefault();
         onClose();
       }}
-      className="m-auto w-[min(30rem,calc(100vw-2rem))] overscroll-contain rounded-2xl bg-surface p-6 text-ink"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] overscroll-contain rounded-window bg-surface p-7 text-ink"
     >
-      <h2 id={id} className="mb-3 text-xl font-bold">
+      <h2 id={id} className="wide mb-4 text-2xl">
         {title}
       </h2>
       {children}

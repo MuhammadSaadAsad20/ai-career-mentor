@@ -39,11 +39,16 @@ function Finished({ interview }: { interview: Interview }) {
         title={interview.role}
         actions={
           <>
-            <Button look="danger" onClick={() => setDeleting(true)}>
-              Delete interview
+            <Button look="secondary" className="max-sm:hidden" onClick={() => print()}>
+              Print or save as PDF
             </Button>
             <ButtonLink to="/interviews/new">New interview</ButtonLink>
           </>
+        }
+        danger={
+          <Button look="danger" onClick={() => setDeleting(true)}>
+            Delete interview
+          </Button>
         }
       />
       {deleting ? <DeleteDialog interview={interview} onClose={() => setDeleting(false)} /> : null}

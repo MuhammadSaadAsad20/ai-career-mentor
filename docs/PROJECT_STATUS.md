@@ -13,6 +13,10 @@ Part of Milestone 2 still needs the owner (#16): sign up, import the four real i
 | Feature | How it was verified |
 |---|---|
 | The web app: sign up, confirm, log in, reset the password, set up and take an interview, end it early, results, history, settings, sample | Automated tests against a fake server, and by hand in the built-in browser on `scripts/demo.py`, at desktop and phone width |
+| Scores over time, the category to practise next, filters and search in the list | Automated tests, and by hand on `scripts/demo.py` |
+| The room of light, also without WebGL and with reduced motion | By hand in the built-in browser and Edge. The drawing itself has no automated test |
+| Printing a finished interview | By hand: the sample saved as a PDF from Edge |
+| Reading a question aloud, only with voices on the device | Automated test with a stand-in for the browser's speech. Nobody has listened to it |
 | The web app in light and dark, without accessibility problems that a program can find | axe on every page, in a browser and in automated tests. No screen reader was used |
 | `scripts/demo.py` runs everything without an API key | By hand |
 | Create, list, view, answer, retry, end early and cancel, under `/api/v1` | Automated tests, and by hand on a running server with a stand-in for OpenAI |

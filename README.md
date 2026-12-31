@@ -9,6 +9,13 @@ built.
 A web app for practising technical interviews. It generates questions for a role with an LLM, scores
 each typed answer against a fixed rubric, and shows what worked, what to improve and a stronger answer.
 
+![The front page: two chairs in a dark room, facing five nested rings of coloured light](docs/images/front-page.webp)
+
+The room is the interface. Each ring of light is one of the five questions. It is dark until you answer,
+and a better score makes it brighter.
+
+![A finished interview, with its score and the room lit by the five answers](docs/images/sample-result.webp)
+
 ## What works today
 
 - Suggests a level and difficulty from years of experience. The candidate can pick another difficulty.
@@ -25,6 +32,10 @@ each typed answer against a fixed rubric, and shows what worked, what to improve
   still be finished.
 - Allows three new interviews per account per day, and five evaluation attempts per answer per day,
   counted in UTC.
+- Shows progress: overall and category scores over time, and the category to practise next. The list of
+  interviews can be filtered and searched.
+- Prints a finished interview, or saves it as a PDF, and can read questions aloud with a voice on your
+  own device.
 - Does all of this in a web app for desktop and mobile, light and dark, with a sample interview that
   needs no account. Unsent answers are kept in the browser, so a reload does not lose them.
 
@@ -44,7 +55,8 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `GET /account` | View the logged-in account and its CSRF token |
 | `DELETE /account` | Delete the account and its interviews for good, after checking the password |
 | `POST /interviews` | Create an interview and its questions |
-| `GET /interviews?limit=20&offset=0` | List interviews, newest first |
+| `GET /interviews?limit=20&offset=0` | List interviews, newest first. Filter with `status`, and with `role` for part of its name |
+| `GET /interviews/progress` | View scores over time, and how many interviews are left today |
 | `GET /interviews/{id}` | View one interview with its answers and feedback |
 | `POST /interviews/{id}/questions/{question_id}/answer` | Submit a final answer and get feedback |
 | `POST /interviews/{id}/questions/{question_id}/evaluation` | Retry a failed evaluation |
@@ -83,7 +95,8 @@ python scripts/demo.py
 ```
 
 This opens the whole app at http://127.0.0.1:8001 with canned questions and feedback. It needs no API
-key, and keeps its data in a database of its own.
+key, and keeps its data in a database of its own. Log in with the address and password that it prints, to
+see an account with a few made-up interviews.
 
 ### Use the real AI
 

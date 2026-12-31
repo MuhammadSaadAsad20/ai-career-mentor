@@ -2,8 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
-import { AuthForm } from "../components/AuthForm";
-import { useDocumentTitle } from "../components/Layout";
+import { AuthForm, AuthPage } from "../components/AuthForm";
 import { Button, ErrorNotice, Field } from "../components/ui";
 import { useAccount, useSetAccount } from "../queries";
 
@@ -50,21 +49,21 @@ export function SignUp() {
 }
 
 function CheckEmail({ email }: { email: string }) {
-  useDocumentTitle("Check your email");
   return (
-    <div className="mx-auto grid max-w-md gap-5 pt-10 sm:pt-16">
-      <h1 className="font-voice text-3xl leading-tight sm:text-4xl">Check your email</h1>
-      <p>
-        We sent a message to <strong className="wrap-anywhere">{email}</strong>. Open the link in it to confirm your
-        address. It works for 24 hours.
-      </p>
-      <Resend email={email} />
-      <p>
-        <Link to="/confirm" className="link">
-          Enter the code yourself
-        </Link>
-      </p>
-    </div>
+    <AuthPage title="Check your email">
+      <div className="mt-5 grid gap-5">
+        <p>
+          We sent a message to <strong className="wrap-anywhere">{email}</strong>. Open the link in it to confirm your
+          address. It works for 24 hours.
+        </p>
+        <Resend email={email} />
+        <p>
+          <Link to="/confirm" className="link">
+            Enter the code yourself
+          </Link>
+        </p>
+      </div>
+    </AuthPage>
   );
 }
 

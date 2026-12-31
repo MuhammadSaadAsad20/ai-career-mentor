@@ -41,6 +41,8 @@ export interface InterviewSummary {
   rubric_version: number | null;
   overall_score: number | null;
   legacy_score: number | null;
+  /** In question order. */
+  question_scores: (number | null)[];
   created_at: string;
 }
 
@@ -53,6 +55,30 @@ export interface InterviewPage {
   total: number;
   limit: number;
   offset: number;
+}
+
+export interface ScoredInterview {
+  id: number;
+  role: string;
+  created_at: string;
+  overall_score: number;
+  technical_correctness: number;
+  completeness: number;
+  relevance: number;
+  depth: number;
+  clarity: number;
+}
+
+export interface Progress {
+  /** The oldest first. */
+  scored: ScoredInterview[];
+  interviews_left_today: number;
+  new_day_at: string;
+}
+
+export interface Filters {
+  status: InterviewStatus | "";
+  role: string;
 }
 
 interface ErrorBody {
@@ -134,8 +160,13 @@ export const api = {
   logOut: () => request<void>("POST", "/auth/logout"),
   deleteAccount: (password: string) => request<void>("DELETE", "/account", { password }),
 
-  interviews: (limit: number, offset: number) =>
-    request<InterviewPage>("GET", `/interviews?limit=${limit}&offset=${offset}`),
+  interviews: (limit: number, offset: number, { status, role }: Filters) => {
+    const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (status) query.set("status", status);
+    if (role) query.set("role", role);
+    return request<InterviewPage>("GET", `/interviews?${query}`);
+  },
+  progress: () => request<Progress>("GET", "/interviews/progress"),
   interview: (id: number) => request<Interview>("GET", `/interviews/${id}`),
   createInterview: (body: { role: string; experience: number; difficulty: Difficulty | null }) =>
     request<Interview>("POST", "/interviews", body),

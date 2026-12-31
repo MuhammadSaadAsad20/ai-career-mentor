@@ -30,8 +30,8 @@ export function ScoreBlock({
                   {name}
                   {weights ? <span className="text-soft"> {weights[key]}%</span> : null}
                 </span>
-                <span aria-hidden className="relative h-full border-b border-surface bg-track">
-                  <span className="bar absolute inset-0 block bg-bar" style={{ transform: `scaleX(${score / 10})` }} />
+                <span aria-hidden className="relative h-full overflow-hidden rounded-r-md border-b-2 border-surface bg-track">
+                  <span className="bar absolute inset-0 block rounded-r-md bg-bar" style={{ transform: `scaleX(${score / 10})` }} />
                 </span>
                 <span className="pl-2 text-right font-semibold">
                   {formatScore(Math.round(score * 10) / 10)}

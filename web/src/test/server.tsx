@@ -18,6 +18,7 @@ type Reply = { status?: number; body?: unknown };
 type Handler = Reply | ((call: Call) => Reply | Promise<Reply>);
 
 export const ACCOUNT = { name: "Sam", email: "sam@example.com", csrf_token: "csrf-1" };
+const NO_PROGRESS = { scored: [], interviews_left_today: 3, new_day_at: "2027-01-01T00:00:00Z" };
 export const LOGGED_OUT = failure(401, "not_logged_in", "Log in to continue.");
 
 export function failure(status: number, code: string, message: string, extra: object = {}): Reply {
@@ -28,7 +29,11 @@ export function failure(status: number, code: string, message: string, extra: ob
 export function openApp(path: string, server: Record<string, Handler> = {}) {
   const calls: Call[] = [];
   const unexpected: string[] = [];
-  const handlers: Record<string, Handler> = { "GET /account": { body: ACCOUNT }, ...server };
+  const handlers: Record<string, Handler> = {
+    "GET /account": { body: ACCOUNT },
+    "GET /interviews/progress": { body: NO_PROGRESS },
+    ...server,
+  };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
     const route = `${init.method} ${url.replace("/api/v1", "")}`;
     const call = {
@@ -101,6 +106,7 @@ export function interview(changes: Partial<Interview> = {}): Interview {
     rubric_version: 1,
     overall_score: null,
     legacy_score: null,
+    question_scores: [null, null, null, null, null],
     created_at: "2026-12-30T10:00:00Z",
     questions: [1, 2, 3, 4, 5].map((number) => question(number)),
     ...changes,

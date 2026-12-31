@@ -9,8 +9,8 @@ import { type Theme, readTheme, saveTheme } from "../theme";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-x-10 gap-y-3 border-t border-line py-7 sm:grid-cols-[12rem_1fr]">
-      <h2 className="text-lg font-bold">{title}</h2>
+    <section className="grid gap-x-10 gap-y-3 p-5 sm:grid-cols-[14rem_1fr] sm:p-8">
+      <h2 className="text-lg font-semibold">{title}</h2>
       <div className="grid max-w-prose justify-items-start gap-4">{children}</div>
     </section>
   );
@@ -23,8 +23,9 @@ export function Settings() {
   const reset = useMutation({ mutationFn: api.forgotPassword });
   if (!account) return null;
   return (
-    <div className="max-w-3xl">
+    <div className="wrap max-w-5xl pb-20">
       <PageTitle title="Settings" />
+      <div className="panel divide-y divide-line">
       <Section title="Account">
         <p>
           <span className="block font-semibold wrap-anywhere">{account.name}</span>
@@ -45,7 +46,7 @@ export function Settings() {
               <input
                 type="radio"
                 name="theme"
-                className="size-4 accent-plum"
+                className="size-4 accent-action"
                 checked={theme === value}
                 onChange={() => {
                   setTheme(value);
@@ -76,6 +77,7 @@ export function Settings() {
           Delete account
         </Button>
       </Section>
+      </div>
       {deleting ? <DeleteAccountDialog onClose={() => setDeleting(false)} /> : null}
     </div>
   );
