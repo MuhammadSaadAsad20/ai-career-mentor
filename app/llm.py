@@ -158,6 +158,7 @@ class OpenAIClient:
                 model=self._model,
                 instructions=instructions,
                 input=json.dumps(data, ensure_ascii=False),
+                store=False,  # By default, OpenAI keeps the answer and the feedback for 30 days.
                 text_format=output,
             )
             tokens = read_tokens(raw)

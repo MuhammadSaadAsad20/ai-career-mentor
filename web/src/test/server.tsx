@@ -32,6 +32,7 @@ export function openApp(path: string, server: Record<string, Handler> = {}) {
   const handlers: Record<string, Handler> = {
     "GET /account": { body: ACCOUNT },
     "GET /interviews/progress": { body: NO_PROGRESS },
+    "GET /site": { body: { contact_email: "hello@example.com" } },
     ...server,
   };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {

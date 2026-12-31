@@ -52,6 +52,7 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 | `POST /auth/reset-password` | Choose a new password with that code, which logs out every device |
 | `POST /auth/login` | Log in, which sets a session cookie |
 | `POST /auth/logout` | Log out of this browser |
+| `GET /site` | View the contact address for the privacy page. Needs no login |
 | `GET /account` | View the logged-in account and its CSRF token |
 | `DELETE /account` | Delete the account and its interviews for good, after checking the password |
 | `POST /interviews` | Create an interview and its questions |

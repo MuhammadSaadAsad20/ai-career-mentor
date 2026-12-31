@@ -21,7 +21,10 @@ export function SignUp() {
       intro={
         <p>
           To write questions and feedback, we send your role and your answers to OpenAI. Leave out anything
-          confidential, such as your employer’s code.
+          confidential, such as your employer’s code.{" "}
+          <Link to="/privacy" className="link">
+            What we store
+          </Link>
         </p>
       }
       action="Create account"

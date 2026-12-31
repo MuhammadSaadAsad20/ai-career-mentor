@@ -46,6 +46,7 @@ Part of Milestone 2 still needs the owner (#16): sign up, import the four real i
 | At most 20 emails per hour for one network address | Automated tests |
 | Error reports without messages, variables or requests | Automated tests that read what would be sent |
 | Restoring a backup | By hand: the demo database, in the format of Render's exports. Every interview, answer and evaluation was the same |
+| The privacy page, in light and dark and at phone size. Its periods match the code, and OpenAI is told not to store responses | Automated tests, and by hand in the browser |
 | `render.yaml` | Checked against Render's published schema |
 
 ## Not verified
@@ -60,7 +61,7 @@ Part of Milestone 2 still needs the owner (#16): sign up, import the four real i
 - The sample interview was written by hand and says so. Replace it with a real one after the first interviews with the real model.
 - Resend's free plan sends 100 emails a day. Five networks at their limit would use that up, and nobody could sign up until the next day.
 - Somebody who deletes their account and signs up again gets three new interviews on the same day. The monthly cap still limits the cost.
-- There is no privacy page. The sign-up form says that answers go to OpenAI, but visitors should also learn what is stored, for how long, and whom to ask. Add one before inviting strangers.
+- The privacy page describes what the app does. Nobody with legal training has checked it.
 
 ## Existing data
 

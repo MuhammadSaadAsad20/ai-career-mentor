@@ -1,20 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api";
 import { PageTitle } from "../components/Layout";
-import { Button, Dialog, ErrorNotice, Field } from "../components/ui";
+import { Button, Dialog, ErrorNotice, Field, Section } from "../components/ui";
 import { useAccount, useForgetAccount } from "../queries";
 import { type Theme, readTheme, saveTheme } from "../theme";
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-x-10 gap-y-3 p-5 sm:grid-cols-[14rem_1fr] sm:p-8">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="grid max-w-prose justify-items-start gap-4">{children}</div>
-    </section>
-  );
-}
 
 export function Settings() {
   const { data: account } = useAccount();

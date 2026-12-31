@@ -108,6 +108,10 @@ class AccountOut(BaseModel):
         )
 
 
+class SiteOut(BaseModel):
+    contact_email: str | None
+
+
 class InterviewCreate(RequestBody):
     role: ShortText
     experience: int = Field(ge=0, le=50, description="Years of experience")

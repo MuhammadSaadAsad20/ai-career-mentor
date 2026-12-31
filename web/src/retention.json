@@ -1,0 +1,6 @@
+{
+  "unconfirmed_account_days": 7,
+  "login_days": 30,
+  "unused_login_days": 7,
+  "attempt_days": 1
+}

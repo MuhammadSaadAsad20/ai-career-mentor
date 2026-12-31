@@ -1,10 +1,12 @@
 """What changes when the app is a public website instead of running on somebody's computer."""
 
+import json
 import logging
 import ssl
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 import pytest
 import sentry_sdk
@@ -19,6 +21,10 @@ from app.emails import Email, SMTPSender
 from app.error_reports import start_error_reports
 from app.main import app
 from app.services import passwords
+from app.services.cleanup import UNCONFIRMED_ACCOUNTS_KEPT
+from app.services.rate_limits import LONGEST_WINDOW
+from app.services.sessions import MAX_AGE, MAX_IDLE
+from tests.databases import ROOT
 from tests.test_accounts import SAM, assert_error
 from tests.test_accounts import URL as AUTH
 from tests.test_web import dist  # noqa: F401 (a fixture)
@@ -33,6 +39,7 @@ PUBLIC = {
     "SMTP_USERNAME": "resend",
     "SMTP_PASSWORD": "hunter2",
     "EMAIL_FROM": "Mentor <hello@mentor.example>",
+    "CONTACT_EMAIL": "privacy@mentor.example",
     "CLIENT_IP_HEADER": "cf-connecting-ip",
 }
 
@@ -57,6 +64,7 @@ def public(monkeypatch):
         ("SMTP_PASSWORD", ""),
         ("SMTP_TLS", "false"),
         ("EMAIL_FROM", "Mentor <no-reply@localhost>"),
+        ("CONTACT_EMAIL", ""),
         ("CLIENT_IP_HEADER", ""),
     ],
 )
@@ -96,6 +104,24 @@ def test_the_documentation_page_is_closed_only_on_the_real_website(client, publi
     monkeypatch.setenv("APP_URL", "http://localhost:8000")
     get_settings.cache_clear()
     assert "swagger" in client.get("/docs").text
+
+
+def test_the_privacy_page_shows_the_contact_address_without_a_login(client, public, monkeypatch):
+    assert client.get("/api/v1/site").json() == {"contact_email": "privacy@mentor.example"}
+    monkeypatch.setenv("APP_URL", "http://localhost:8000")
+    monkeypatch.setenv("CONTACT_EMAIL", "")
+    get_settings.cache_clear()
+    assert client.get("/api/v1/site").json() == {"contact_email": None}
+
+
+def test_the_privacy_page_states_the_real_periods():
+    shown = json.loads((ROOT / "web" / "src" / "retention.json").read_text())
+    assert {name: timedelta(days=days) for name, days in shown.items()} == {
+        "unconfirmed_account_days": UNCONFIRMED_ACCOUNTS_KEPT,
+        "login_days": MAX_AGE,
+        "unused_login_days": MAX_IDLE,
+        "attempt_days": LONGEST_WINDOW,
+    }
 
 
 def test_readiness_depends_on_the_database_and_health_does_not(client):
