@@ -39,3 +39,30 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+
+  # What Render does with it: build, migrate, start.
+  image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: career_mentor
+          POSTGRES_PASSWORD: career_mentor
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U career_mentor"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t ai-career-mentor .
+      - run: docker run --rm --network host ai-career-mentor python -m alembic upgrade head
+      - run: docker run -d --name app --network host --memory 512m ai-career-mentor
+      - run: curl --fail --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:10000/health/ready
+      - run: curl --fail http://127.0.0.1:10000/ | grep 'id="root"'
+      - run: docker run --rm --network host ai-career-mentor python scripts/clean_up.py
+      - if: failure()
+        run: docker logs app
