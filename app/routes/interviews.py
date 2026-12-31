@@ -27,10 +27,11 @@ Id = Annotated[int, Path(ge=1, le=2**31 - 1)]
 NOT_FOUND = {404: {"model": ErrorResponse}}
 CONFLICT = {409: {"model": ErrorResponse}}
 LLM_FAILED = {502: {"model": ErrorResponse}}
+CAP_REACHED = {503: {"model": ErrorResponse}}
 
 
 @router.post(
-    "", response_model=InterviewDetail, status_code=status.HTTP_201_CREATED, responses=LLM_FAILED
+    "", response_model=InterviewDetail, status_code=status.HTTP_201_CREATED, responses=LLM_FAILED | CAP_REACHED
 )
 def create_interview(body: InterviewCreate, owner: CurrentAccount, db: Db, llm: Llm, clock: Now):
     return service.create_interview(db, llm, clock, owner, **body.model_dump())
@@ -65,6 +66,7 @@ def submit_answer(
     owner: CurrentAccount,
     db: Db,
     llm: Llm,
+    clock: Now,
 ):
     """Save a final answer and evaluate it.
 
@@ -74,6 +76,7 @@ def submit_answer(
     return service.submit_answer(
         db,
         llm,
+        clock,
         owner,
         interview_id=interview_id,
         question_id=question_id,
@@ -87,11 +90,11 @@ def submit_answer(
     responses=NOT_FOUND | CONFLICT | LLM_FAILED,
 )
 def retry_evaluation(
-    interview_id: Id, question_id: Id, owner: CurrentAccount, db: Db, llm: Llm
+    interview_id: Id, question_id: Id, owner: CurrentAccount, db: Db, llm: Llm, clock: Now
 ):
     """Retry a pending evaluation."""
     return service.retry_evaluation(
-        db, llm, owner, interview_id=interview_id, question_id=question_id
+        db, llm, clock, owner, interview_id=interview_id, question_id=question_id
     )
 
 

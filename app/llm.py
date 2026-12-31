@@ -3,10 +3,12 @@
 import json
 import logging
 import time
+from dataclasses import dataclass
 from functools import lru_cache
-from typing import Annotated, Literal, Protocol, TypeVar
+from typing import Annotated, Generic, Literal, Protocol, TypeVar
 
 from openai import OpenAI, OpenAIError
+from openai.types.responses import ResponseUsage
 from pydantic import AfterValidator, BaseModel, Field, ValidationError
 
 from app.config import Settings, get_settings
@@ -39,10 +41,33 @@ class AnswerAssessment(BaseModel):
     better_answer: LLMText
 
 
-class LLMClient(Protocol):
-    def generate_questions(self, *, role: str, level: str, difficulty: str) -> list[str]: ...
+@dataclass(frozen=True)
+class TokenUsage:
+    input_tokens: int  # Includes the two kinds below, which have their own prices.
+    output_tokens: int
+    cached_tokens: int = 0
+    cache_write_tokens: int = 0
+    # Attempts that failed before this one. OpenAI may charge for them without telling us.
+    lost_attempts: int = 0
 
-    def evaluate_answer(self, *, role: str, question: str, answer: str) -> AnswerAssessment: ...
+
+Output = TypeVar("Output")
+
+
+@dataclass(frozen=True)
+class LLMReply(Generic[Output]):
+    output: Output
+    tokens: TokenUsage | None  # None if the service did not report them.
+
+
+class LLMClient(Protocol):
+    def generate_questions(
+        self, *, role: str, level: str, difficulty: str
+    ) -> LLMReply[list[str]]: ...
+
+    def evaluate_answer(
+        self, *, role: str, question: str, answer: str
+    ) -> LLMReply[AnswerAssessment]: ...
 
 
 # Candidate text is only ever sent as JSON in the user message, never mixed into these
@@ -81,7 +106,7 @@ Also give:
 - strengths and improvements: short, specific points useful for interview preparation.
 - better_answer: a strong example answer."""
 
-Output = TypeVar("Output", bound=BaseModel)
+Format = TypeVar("Format", bound=BaseModel)
 
 
 class OpenAIClient:
@@ -96,16 +121,20 @@ class OpenAIClient:
                 max_retries=settings.llm_max_retries,
             )
 
-    def generate_questions(self, *, role: str, level: str, difficulty: str) -> list[str]:
-        result = self._ask(
+    def generate_questions(
+        self, *, role: str, level: str, difficulty: str
+    ) -> LLMReply[list[str]]:
+        reply = self._ask(
             "generate_questions",
             GENERATION_INSTRUCTIONS,
             {"role": role, "level": level, "difficulty": difficulty},
             GeneratedQuestions,
         )
-        return result.questions
+        return LLMReply(reply.output.questions, reply.tokens)
 
-    def evaluate_answer(self, *, role: str, question: str, answer: str) -> AnswerAssessment:
+    def evaluate_answer(
+        self, *, role: str, question: str, answer: str
+    ) -> LLMReply[AnswerAssessment]:
         return self._ask(
             "evaluate_answer",
             EVALUATION_INSTRUCTIONS,
@@ -114,31 +143,35 @@ class OpenAIClient:
         )
 
     def _ask(
-        self, operation: str, instructions: str, data: dict[str, str], output: type[Output]
-    ) -> Output:
+        self, operation: str, instructions: str, data: dict[str, str], output: type[Format]
+    ) -> LLMReply[Format]:
         if self._client is None:
             logger.error("llm_call operation=%s outcome=no_api_key", operation)
-            raise LLMError("The AI service is not configured.")
+            raise LLMError("The AI service is not configured.", TokenUsage(0, 0))
 
         started = time.perf_counter()
-        usage = None
+        tokens = None
         outcome = "ok"
         try:
-            response = self._client.responses.parse(
+            # The raw response still has the token counts if the output turns out to be invalid.
+            raw = self._client.responses.with_raw_response.parse(
                 model=self._model,
                 instructions=instructions,
                 input=json.dumps(data, ensure_ascii=False),
                 text_format=output,
             )
-            usage = response.usage
+            tokens = read_tokens(raw)
+            response = raw.parse()
             if response.output_parsed is None:  # A refusal, or a reply that was cut short.
                 outcome = "no_output"
-                raise LLMError("The AI service did not return a usable result.")
-            return response.output_parsed
+                raise LLMError("The AI service did not return a usable result.", tokens)
+            return LLMReply(response.output_parsed, tokens)
         except (OpenAIError, ValidationError) as exc:
             # Log only the type: the message can quote the candidate's answer.
             outcome = type(exc).__name__
-            raise LLMError("The AI service is unavailable or returned an invalid result.") from exc
+            raise LLMError(
+                "The AI service is unavailable or returned an invalid result.", tokens
+            ) from exc
         finally:
             logger.info(
                 "llm_call operation=%s model=%s outcome=%s latency_ms=%d "
@@ -147,9 +180,24 @@ class OpenAIClient:
                 self._model,
                 outcome,
                 (time.perf_counter() - started) * 1000,
-                usage.input_tokens if usage else None,
-                usage.output_tokens if usage else None,
+                tokens.input_tokens if tokens else None,
+                tokens.output_tokens if tokens else None,
             )
+
+
+def read_tokens(raw) -> TokenUsage | None:
+    """Read the token counts from one of the OpenAI library's raw responses."""
+    try:
+        usage = ResponseUsage.model_validate(raw.http_response.json()["usage"])
+    except (ValueError, KeyError, TypeError):
+        return None
+    return TokenUsage(
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        cached_tokens=usage.input_tokens_details.cached_tokens,
+        cache_write_tokens=usage.input_tokens_details.cache_write_tokens,
+        lost_attempts=raw.retries_taken,
+    )
 
 
 @lru_cache

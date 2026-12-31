@@ -1,12 +1,14 @@
 """Run with: uvicorn app.main:app --reload"""
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from app.config import get_settings
 from app.errors import (
     AppError,
     ConflictError,
@@ -19,6 +21,7 @@ from app.errors import (
     NotFoundError,
     NotLoggedInError,
     RateLimitedError,
+    SpendingCapError,
 )
 from app.routes import account, auth, interviews
 from app.routes.origin import require_same_origin
@@ -26,7 +29,15 @@ from app.routes.session import find_current_session
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    get_settings()  # Refuse to start with wrong settings, rather than fail on a request later.
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="AI Career Mentor",
     description="Practise job interviews and get AI-assisted feedback.",
     version="1.0.0",
@@ -53,6 +64,7 @@ STATUS_CODES = {
     ConflictError: 409,
     RateLimitedError: 429,
     LLMError: 502,
+    SpendingCapError: 503,
 }
 
 

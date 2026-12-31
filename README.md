@@ -3,7 +3,7 @@
 [![CI](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml)
 
 **Status: under construction.** The complete text interview workflow works through the API. There is
-no web app yet, and no limit on OpenAI spending yet, so run it only on your own machine. Speech and resume features are
+no web app yet, and it is not ready to deploy, so run it only on your own machine. Speech and resume features are
 planned and not built.
 
 A mock-interview engine. It generates role-appropriate questions with an LLM, scores each typed
@@ -20,6 +20,8 @@ answer against a fixed rubric, and returns structured feedback.
 - Lets an interview be resumed, ended early, cancelled or deleted for good.
 - Lets people sign up, confirm their email address, log in, log out and reset a forgotten password.
 - Keeps each interview private to the account that created it.
+- Stops new interviews once OpenAI spending reaches a monthly cap, $10 by default. Started ones can
+  still be finished.
 
 ## API
 
@@ -73,6 +75,9 @@ http://127.0.0.1:8025.
 
 If your browser does not stay logged in on `http://localhost`, as in Safari, add
 `SECURE_COOKIES=false` to `.env`. It has no effect on a real website.
+
+To see this month's OpenAI spending, run `python scripts/show_spending.py`. The app calculates it from
+the prices in `app/config.py`, so also set a limit in the OpenAI dashboard, in case of a bug here.
 
 `docker compose stop` stops both and keeps your interviews. `docker compose down --volumes` deletes the
 data for good.

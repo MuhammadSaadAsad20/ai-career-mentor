@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.database import build_engine, get_db
 from app.emails import Email, get_email_sender
 from app.errors import LLMError
-from app.llm import AnswerAssessment, get_llm
+from app.llm import AnswerAssessment, LLMReply, TokenUsage, get_llm
 from app.main import app
 from tests.databases import empty, migrate, temporary_database
 
@@ -21,6 +21,8 @@ def isolated_settings(monkeypatch):
     """A test that forgets a fixture gets no key and an unreachable services, never real ones."""
     monkeypatch.setenv("OPENAI_API_KEY", "")
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://nobody@127.0.0.1:1/unused_test")
+    monkeypatch.setenv("OPENAI_MODEL", "gpt-5.6-luna")
+    monkeypatch.setenv("MONTHLY_SPENDING_CAP_USD", "10")
     monkeypatch.setenv("SMTP_HOST", "127.0.0.1")
     monkeypatch.setenv("SMTP_PORT", "1")
     get_settings.cache_clear()
@@ -57,6 +59,7 @@ class FakeLLM:
         self.fail = False
         self.questions = [f"Question {n}?" for n in range(1, 6)]
         self.assessment = assessment()
+        self.tokens = TokenUsage(input_tokens=1000, output_tokens=500)
         self.calls: list[tuple[str, dict]] = []
         # Replace to make something happen while the LLM is "thinking".
         self.during_call = lambda: None
@@ -67,13 +70,13 @@ class FakeLLM:
         if self.fail:
             raise LLMError("The AI service is unavailable.")
 
-    def generate_questions(self, **data) -> list[str]:
+    def generate_questions(self, **data) -> LLMReply[list[str]]:
         self._call("generate_questions", **data)
-        return self.questions
+        return LLMReply(self.questions, self.tokens)
 
-    def evaluate_answer(self, **data) -> AnswerAssessment:
+    def evaluate_answer(self, **data) -> LLMReply[AnswerAssessment]:
         self._call("evaluate_answer", **data)
-        return self.assessment
+        return LLMReply(self.assessment, self.tokens)
 
 
 class FakeMailbox:

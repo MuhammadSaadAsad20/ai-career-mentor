@@ -28,6 +28,17 @@ A route that needs a login asks for the current session, and gets `401` returned
 
 Services never decide who is logged in. Routes pass them the owner, and every interview query includes it. Another account's interview is therefore simply not found, and the response is the same `404` as for one that does not exist.
 
+### Spending
+
+`app/services/usage.py` records every LLM call in the `llm_usage` table:
+
+1. Before the call, it is reserved at a cautious estimate and committed.
+2. After the call, the estimate is replaced by the real cost, calculated from the reported tokens. If none were reported, for example after a timeout, the estimate stays, because OpenAI may still charge.
+
+If the app crashes in between, the estimate stays too, so spending is never missed. The monthly cap is checked only when an interview is created. The month's total can therefore pass the cap slightly while started interviews are finished.
+
+When a request needs several locks, it takes them in one order: account, interview, usage record. Two requests that lock in different orders can wait for each other forever.
+
 ## Target for version 1
 
 ```

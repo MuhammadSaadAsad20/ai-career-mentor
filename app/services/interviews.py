@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.clock import Clock
-from app.errors import ConflictError, LLMError, NotFoundError
+from app.errors import ConflictError, LLMError, NotFoundError, NotLoggedInError
 from app.llm import QUESTIONS_PER_INTERVIEW, LLMClient
 from app.models import (
     Account,
@@ -19,8 +19,12 @@ from app.models import (
     Evaluation,
     Interview,
     InterviewStatus,
+    LLMPurpose,
+    LLMUsage,
     Question,
+    UsageState,
 )
+from app.services import usage as usage_service
 from app.services.levels import determine_level, suggest_difficulty
 from app.services.scoring import CURRENT_RUBRIC_VERSION, RUBRICS, score_answer, score_interview
 
@@ -46,12 +50,23 @@ def create_interview(
     level = determine_level(experience)
     difficulty = difficulty or suggest_difficulty(level)
 
-    # Generate first: if this fails, there is nothing to clean up.
-    questions = llm.generate_questions(role=role, level=level, difficulty=difficulty)
-    questions = [text.strip() for text in questions if text.strip()]
-    if len(questions) != QUESTIONS_PER_INTERVIEW:
-        logger.warning("question_generation_rejected usable_questions=%d", len(questions))
-        raise LLMError("The AI service did not return a full set of questions.")
+    usage_service.require_budget(db, clock)
+    usage = usage_service.reserve(db, clock, owner, LLMPurpose.GENERATE_QUESTIONS)
+    db.commit()
+
+    # Generate first: if this fails, there is no interview to clean up.
+    with usage_service.recording_failure(db, usage):
+        reply = llm.generate_questions(role=role, level=level, difficulty=difficulty)
+        questions = [text.strip() for text in reply.output if text.strip()]
+        if len(questions) != QUESTIONS_PER_INTERVIEW:
+            logger.warning("question_generation_rejected usable_questions=%d", len(questions))
+            raise LLMError("The AI service did not return a full set of questions.", reply.tokens)
+
+    account_exists = usage_service.lock_account(db, owner)
+    usage_service.finish(usage, UsageState.SUCCEEDED, reply.tokens)
+    if not account_exists:
+        db.commit()
+        raise NotLoggedInError("This account was deleted.")
 
     interview = Interview(
         account_id=owner.id,
@@ -100,12 +115,14 @@ def get_interview(db: Session, owner: Account, interview_id: int) -> Interview:
 def submit_answer(
     db: Session,
     llm: LLMClient,
+    clock: Clock,
     owner: Account,
     *,
     interview_id: int,
     question_id: int,
     answer_text: str,
 ) -> Interview:
+    usage_service.lock_account(db, owner)
     interview = _lock_in_progress(db, owner, interview_id)
     question = _find_question(interview, question_id)
     if question.skipped:
@@ -115,10 +132,11 @@ def submit_answer(
 
     # Saved before it is evaluated, so an LLM failure cannot lose it.
     question.answer = Answer(answer_text=answer_text)
+    usage = usage_service.reserve(db, clock, owner, LLMPurpose.EVALUATE_ANSWER)
     db.commit()
 
     try:
-        _evaluate(db, llm, owner, interview, question)
+        _evaluate(db, llm, owner, interview, question, usage)
     except LLMError:
         # The answer is safe, so this is not an error for the candidate. It is left pending.
         logger.warning("evaluation_pending interview_id=%d question_id=%d", interview.id, question.id)
@@ -126,18 +144,25 @@ def submit_answer(
 
 
 def retry_evaluation(
-    db: Session, llm: LLMClient, owner: Account, *, interview_id: int, question_id: int
+    db: Session,
+    llm: LLMClient,
+    clock: Clock,
+    owner: Account,
+    *,
+    interview_id: int,
+    question_id: int,
 ) -> Interview:
-    interview = get_interview(db, owner, interview_id)
-    _require_in_progress(interview)
+    usage_service.lock_account(db, owner)
+    interview = _lock_in_progress(db, owner, interview_id)
     question = _find_question(interview, question_id)
     if question.answer is None:
         raise ConflictError("This question has not been answered.")
     if question.answer.evaluation is not None:
         raise ConflictError("This answer has already been evaluated.")
+    usage = usage_service.reserve(db, clock, owner, LLMPurpose.EVALUATE_ANSWER)
     db.commit()
 
-    _evaluate(db, llm, owner, interview, question)
+    _evaluate(db, llm, owner, interview, question, usage)
     return get_interview(db, owner, interview_id)
 
 
@@ -170,25 +195,36 @@ def delete_interview(db: Session, owner: Account, interview_id: int) -> None:
 
 
 def _evaluate(
-    db: Session, llm: LLMClient, owner: Account, interview: Interview, question: Question
+    db: Session,
+    llm: LLMClient,
+    owner: Account,
+    interview: Interview,
+    question: Question,
+    usage: LLMUsage,
 ) -> None:
     """Assess a saved answer. No transaction is open while the LLM is working."""
-    assessment = llm.evaluate_answer(
-        role=interview.role,
-        question=question.question_text,
-        answer=question.answer.answer_text,
-    )
+    with usage_service.recording_failure(db, usage):
+        reply = llm.evaluate_answer(
+            role=interview.role,
+            question=question.question_text,
+            answer=question.answer.answer_text,
+        )
 
-    # The interview may have been ended, cancelled or evaluated by another request meanwhile.
-    # If it was deleted, this raises NotFoundError.
-    interview = _lock(db, owner, interview.id)
-    if interview.status != InterviewStatus.IN_PROGRESS:
-        db.rollback()
-        return
+    # The interview may have been deleted, ended, cancelled or evaluated by another request
+    # meanwhile. The call was paid for either way.
+    try:
+        interview = _lock(db, owner, interview.id)
+    except NotFoundError:
+        usage_service.finish(usage, UsageState.SUCCEEDED, reply.tokens)
+        db.commit()
+        raise
+    usage_service.finish(usage, UsageState.SUCCEEDED, reply.tokens)
     answer = _find_question(interview, question.id).answer
-    if answer.evaluation is not None:
-        db.rollback()
+    if interview.status != InterviewStatus.IN_PROGRESS or answer.evaluation is not None:
+        db.commit()
         return
+
+    assessment = reply.output
 
     category_scores = {
         name: getattr(assessment, name) for name in RUBRICS[interview.rubric_version]

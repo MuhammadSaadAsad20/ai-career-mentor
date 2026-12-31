@@ -1,6 +1,7 @@
 """Database tables. Every change here needs an Alembic migration."""
 
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
 
 from sqlalchemy import (
@@ -9,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -38,6 +40,17 @@ class InterviewStatus(StrEnum):
 class TokenPurpose(StrEnum):
     CONFIRM_EMAIL = "confirm_email"
     RESET_PASSWORD = "reset_password"
+
+
+class LLMPurpose(StrEnum):
+    GENERATE_QUESTIONS = "generate_questions"
+    EVALUATE_ANSWER = "evaluate_answer"
+
+
+class UsageState(StrEnum):
+    RESERVED = "reserved"  # Running now, or interrupted by a crash.
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
 
 
 class Base(DeclarativeBase):
@@ -190,3 +203,22 @@ class RateLimitEvent(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     key_hash: Mapped[str] = mapped_column(String)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LLMUsage(Base):
+    """One LLM call and its cost. See app/services/usage.py."""
+
+    __tablename__ = "llm_usage"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    # Null after the account is deleted. The spending still counts.
+    account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="SET NULL"), index=True
+    )
+    purpose: Mapped[str] = mapped_column(String)
+    state: Mapped[str] = mapped_column(String)
+    # Null if the call failed without reporting them.
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(16, 10))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
