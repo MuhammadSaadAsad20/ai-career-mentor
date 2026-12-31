@@ -3,18 +3,107 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    SecretStr,
+    StringConstraints,
+    computed_field,
+)
 
-from app.models import Difficulty, InterviewStatus, Level
+from app.models import Difficulty, InterviewStatus, Level, LoginSession
 
-ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+def reject_null_characters(text: str) -> str:
+    if "\x00" in text:  # PostgreSQL cannot store it.
+        raise ValueError("Text must not contain null characters")
+    return text
+
+
+ShortText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=100),
+    AfterValidator(reject_null_characters),
+]
 AnswerText = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000),
+    AfterValidator(reject_null_characters),
 ]
 
 
-class InterviewCreate(BaseModel):
-    candidate_name: ShortText
+def check_password_length(password: SecretStr) -> SecretStr:
+    if not 12 <= len(password.get_secret_value()) <= 128:
+        raise ValueError("Password must be 12 to 128 characters long")
+    return password
+
+
+def normalise_email(email: str) -> str:
+    # Not every mail server accepts other characters, and lowercasing them is ambiguous.
+    if not email.isascii():
+        raise ValueError("Email address must use only unaccented English letters")
+    # Lowercase, so that one address cannot have two accounts.
+    return email.lower()
+
+
+EmailAddress = Annotated[EmailStr, AfterValidator(normalise_email)]
+NewPassword = Annotated[SecretStr, AfterValidator(check_password_length)]
+
+
+class RequestBody(BaseModel):
+    # Refuse unknown fields. Ignoring them would hide mistakes such as a misspelt option.
+    model_config = ConfigDict(extra="forbid")
+
+
+class SignUp(RequestBody):
+    name: ShortText
+    email: EmailAddress
+    password: NewPassword = Field(description="12 to 128 characters")
+
+
+class LogIn(RequestBody):
+    email: EmailAddress
+    password: SecretStr = Field(max_length=128)
+
+
+class AccountDelete(RequestBody):
+    password: SecretStr = Field(max_length=128)
+
+
+class EmailRequest(RequestBody):
+    email: EmailAddress
+
+
+class TokenRequest(RequestBody):
+    token: SecretStr = Field(max_length=200, description="The code from the email")
+
+
+class PasswordReset(TokenRequest):
+    password: NewPassword = Field(description="The new password, 12 to 128 characters")
+
+
+class Message(BaseModel):
+    message: str
+
+
+class AccountOut(BaseModel):
+    name: str
+    email: str
+    csrf_token: str = Field(description="Send as the X-CSRF-Token header with every change")
+
+    @classmethod
+    def from_session(cls, session: LoginSession) -> "AccountOut":
+        return cls(
+            name=session.account.name,
+            email=session.account.email,
+            csrf_token=session.csrf_token,
+        )
+
+
+class InterviewCreate(RequestBody):
     role: ShortText
     experience: int = Field(ge=0, le=50, description="Years of experience")
     difficulty: Difficulty | None = Field(
@@ -22,7 +111,7 @@ class InterviewCreate(BaseModel):
     )
 
 
-class AnswerCreate(BaseModel):
+class AnswerCreate(RequestBody):
     answer_text: AnswerText
 
 
@@ -94,6 +183,7 @@ class ErrorBody(BaseModel):
     code: str
     message: str
     details: list[dict] | None = None
+    retry_at: datetime | None = Field(default=None, description="When to try again")
 
 
 class ErrorResponse(BaseModel):

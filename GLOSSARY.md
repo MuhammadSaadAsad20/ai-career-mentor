@@ -4,6 +4,15 @@ The language of a coaching product in which people practise job interviews and r
 
 ## Language
 
+### Accounts
+
+**Account**:
+The login that owns a **Candidate**'s **Interviews**, identified by an email address.
+_Avoid_: User, profile
+
+**Unconfirmed Account**:
+An **Account** whose email address has not been proved to belong to the person who signed up. It cannot be used to log in.
+
 ### Interviews
 
 **Candidate**:

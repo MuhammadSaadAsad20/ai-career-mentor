@@ -1,35 +1,33 @@
-from pathlib import Path
+import re
+from datetime import datetime, timedelta, timezone
 
 import pytest
-from alembic import command
-from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from app.clock import get_clock
 from app.config import get_settings
 from app.database import build_engine, get_db
+from app.emails import Email, get_email_sender
 from app.errors import LLMError
-from app.llm import AnswerAssessment, get_llm
+from app.llm import AnswerAssessment, LLMReply, TokenUsage, get_llm
 from app.main import app
-
-ROOT = Path(__file__).resolve().parent.parent
+from tests.databases import empty, migrate, temporary_database
 
 
 @pytest.fixture(autouse=True)
-def isolated_settings(tmp_path, monkeypatch):
-    """A test that forgets a fixture gets an empty database and no key, never the real ones."""
+def isolated_settings(monkeypatch):
+    """A test that forgets a fixture gets no key and an unreachable services, never real ones."""
     monkeypatch.setenv("OPENAI_API_KEY", "")
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'unused.db').as_posix()}")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://nobody@127.0.0.1:1/unused_test")
+    monkeypatch.setenv("OPENAI_MODEL", "gpt-5.6-luna")
+    monkeypatch.setenv("MONTHLY_SPENDING_CAP_USD", "10")
+    monkeypatch.setenv("SMTP_HOST", "127.0.0.1")
+    monkeypatch.setenv("SMTP_PORT", "1")
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
-
-
-def migrate(url: str, revision: str) -> None:
-    config = Config(ROOT / "alembic.ini")
-    config.attributes["database_url"] = url
-    command.upgrade(config, revision)
 
 
 def assessment(**overrides) -> AnswerAssessment:
@@ -41,6 +39,19 @@ def assessment(**overrides) -> AnswerAssessment:
     return AnswerAssessment(**(fields | overrides))
 
 
+class FakeClock:
+    """Stands still until a test moves it."""
+
+    def __init__(self):
+        self.now = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **duration) -> None:
+        self.now += timedelta(**duration)
+
+
 class FakeLLM:
     """Stands in for OpenAI. Set `fail` to simulate an outage."""
 
@@ -48,6 +59,7 @@ class FakeLLM:
         self.fail = False
         self.questions = [f"Question {n}?" for n in range(1, 6)]
         self.assessment = assessment()
+        self.tokens = TokenUsage(input_tokens=1000, output_tokens=500)
         self.calls: list[tuple[str, dict]] = []
         # Replace to make something happen while the LLM is "thinking".
         self.during_call = lambda: None
@@ -58,13 +70,31 @@ class FakeLLM:
         if self.fail:
             raise LLMError("The AI service is unavailable.")
 
-    def generate_questions(self, **data) -> list[str]:
+    def generate_questions(self, **data) -> LLMReply[list[str]]:
         self._call("generate_questions", **data)
-        return self.questions
+        return LLMReply(self.questions, self.tokens)
 
-    def evaluate_answer(self, **data) -> AnswerAssessment:
+    def evaluate_answer(self, **data) -> LLMReply[AnswerAssessment]:
         self._call("evaluate_answer", **data)
-        return self.assessment
+        return LLMReply(self.assessment, self.tokens)
+
+
+class FakeMailbox:
+    """Keeps emails instead of sending them. Set `fail` to simulate an outage."""
+
+    def __init__(self):
+        self.fail = False
+        self.emails: list[Email] = []
+
+    def send(self, email: Email) -> None:
+        if self.fail:
+            raise ConnectionRefusedError(f"could not deliver to {email.to}: {email.body}")
+        self.emails.append(email)
+
+
+@pytest.fixture
+def mailbox() -> FakeMailbox:
+    return FakeMailbox()
 
 
 @pytest.fixture
@@ -73,21 +103,81 @@ def llm() -> FakeLLM:
 
 
 @pytest.fixture
-def engine(tmp_path) -> Engine:
-    url = f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
-    migrate(url, "head")
-    engine = build_engine(url)
-    yield engine
-    engine.dispose()
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture(scope="session")
+def migrated_engine() -> Engine:
+    with temporary_database() as url:
+        migrate(url, "head")
+        engine = build_engine(url)
+        yield engine
+        engine.dispose()
 
 
 @pytest.fixture
-def client(engine, llm) -> TestClient:
+def engine(migrated_engine) -> Engine:
+    """An empty database. Migrating once and emptying it for each test keeps tests fast."""
+    empty(migrated_engine)
+    return migrated_engine
+
+
+@pytest.fixture
+def device(engine, llm, clock, mailbox):
+    """Make browsers, each with its own cookies."""
+
     def test_db():
         with Session(engine, expire_on_commit=False) as session:
             yield session
 
-    app.dependency_overrides = {get_db: test_db, get_llm: lambda: llm}
-    # Return a 500 response instead of raising, as a real server does.
-    yield TestClient(app, raise_server_exceptions=False)
+    def make(address="203.0.113.5", base_url="https://testserver") -> TestClient:
+        # HTTPS, because the session cookie is Secure. Return a 500 response instead of raising,
+        # as a real server does.
+        return TestClient(
+            app, base_url=base_url, client=(address, 50000), raise_server_exceptions=False
+        )
+
+    app.dependency_overrides = {
+        get_db: test_db,
+        get_llm: lambda: llm,
+        get_clock: lambda: clock,
+        get_email_sender: lambda: mailbox,
+    }
+    yield make
     app.dependency_overrides = {}
+
+
+@pytest.fixture
+def client(device) -> TestClient:
+    """A visitor who is not logged in."""
+    return device()
+
+
+@pytest.fixture
+def candidate(device, mailbox):
+    """Sign up a Candidate and return their logged-in browser."""
+
+    def make(name="Sam") -> TestClient:
+        details = {"email": f"{name.lower()}@example.com", "password": "correct horse battery"}
+        browser = device()
+        browser.post(f"{AUTH}/signup", json=details | {"name": name})
+        browser.post(f"{AUTH}/verify-email", json={"token": code_in(mailbox.emails.pop())})
+        log_in(browser, details)
+        return browser
+
+    return make
+
+
+AUTH = "/api/v1/auth"
+
+
+def code_in(email: Email) -> str:
+    return re.search(r"^\S{40,}$", email.body, re.MULTILINE).group()
+
+
+def log_in(browser: TestClient, details: dict) -> None:
+    """Log in and send the CSRF token from now on, as the web app will."""
+    response = browser.post(f"{AUTH}/login", json=details)
+    assert response.status_code == 200
+    browser.headers["X-CSRF-Token"] = response.json()["csrf_token"]

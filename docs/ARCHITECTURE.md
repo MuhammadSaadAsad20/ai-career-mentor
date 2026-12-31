@@ -9,15 +9,44 @@ app/main.py                   FastAPI app, error responses
    v
 app/routes/                   HTTP only: parse, respond
    v
-app/services/                 interview workflow, scoring, levels
+app/services/                 interview workflow, scoring, accounts, sessions, rate limits
    |                  |
    v                  v
 app/models.py      app/llm.py ------> OpenAI Responses API
    v
-SQLite (career_mentor.db), changed only through migrations/
+PostgreSQL, changed only through migrations/
 ```
 
-`app/config.py` reads all configuration. `app/schemas.py` defines what the API accepts and returns.
+`app/config.py` reads all configuration. `app/clock.py` is the only source of the current time, so tests can control it. `app/emails.py` is the only code that sends email, over SMTP. Emails go out after the response, so a slow mail server delays nobody and the response time does not show whether one was sent. `app/schemas.py` defines what the API accepts and returns.
+
+Every API request passes two checks before its route runs, so a new route cannot forget them:
+
+1. **Origin:** a change requested by another website is refused.
+2. **Session:** the cookie is looked up. If it belongs to a session, every change also needs that session's CSRF token.
+
+A route that needs a login asks for the current session, and gets `401` returned for it otherwise. All interview routes need one.
+
+Services never decide who is logged in. Routes pass them the owner, and every interview query includes it. Another account's interview is therefore simply not found, and the response is the same `404` as for one that does not exist.
+
+`scripts/` holds commands for the owner: showing the interviews and this month's spending, cleaning up, and importing the old SQLite database. They use the same services as the routes.
+
+### Spending
+
+`app/services/usage.py` records every LLM call in the `llm_usage` table:
+
+1. Before the call, it is reserved at a cautious estimate and committed.
+2. After the call, the estimate is replaced by the real cost, calculated from the reported tokens. If none were reported, for example after a timeout, the estimate stays, because OpenAI may still charge.
+
+If the app crashes in between, the estimate stays too, so spending is never missed. The monthly cap is checked only when an interview is created. The month's total can therefore pass the cap slightly while started interviews are finished.
+
+The same table enforces two more limits, counted in UTC days:
+
+- **Three new interviews per account.** The place is the reservation itself, so simultaneous requests cannot pass the limit. A failed call gives its place back. Deleting an interview does not.
+- **Five evaluation attempts per answer**, one at a time. A second attempt during a running one is refused.
+
+A reservation older than ten minutes was left by a crash and no longer blocks anything.
+
+When a request needs several locks, it takes them in one order: account, interview, usage record. Two requests that lock in different orders can wait for each other forever.
 
 ## Target for version 1
 

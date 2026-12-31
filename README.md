@@ -3,8 +3,8 @@
 [![CI](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhammadSaadAsad20/ai-career-mentor/actions/workflows/ci.yml)
 
 **Status: under construction.** The complete text interview workflow works through the API. There is
-no web app and no login yet, so run it only on your own machine. Speech and resume features are
-planned and not built.
+no web app yet, and it is not ready to deploy, so run it only on your own machine.
+Speech and resume features are planned and not built.
 
 A mock-interview engine. It generates role-appropriate questions with an LLM, scores each typed
 answer against a fixed rubric, and returns structured feedback.
@@ -17,7 +17,14 @@ answer against a fixed rubric, and returns structured feedback.
   clarity, with strengths, improvements and a model answer.
 - Calculates the overall score in code, from fixed rubric weights.
 - Saves every answer before scoring it, so a failed AI call never loses one and can be retried.
-- Lets an interview be resumed, ended early or cancelled.
+- Lets an interview be resumed, ended early, cancelled or deleted for good.
+- Lets people sign up, confirm their email address, log in, log out, reset a forgotten password
+  and delete their account.
+- Keeps each interview private to the account that created it.
+- Stops new interviews once OpenAI spending reaches a monthly cap, $10 by default. Started ones can
+  still be finished.
+- Allows three new interviews per account per day, and five evaluation attempts per answer per day,
+  counted in UTC.
 
 ## API
 
@@ -25,19 +32,33 @@ All paths start with `/api/v1`. Interactive documentation is at `/docs` when the
 
 | Request | Purpose |
 |---|---|
+| `POST /auth/signup` | Create an account and email a confirmation code |
+| `POST /auth/verify-email` | Confirm the address with that code |
+| `POST /auth/resend-verification` | Email another code |
+| `POST /auth/forgot-password` | Email a code for choosing a new password |
+| `POST /auth/reset-password` | Choose a new password with that code, which logs out every device |
+| `POST /auth/login` | Log in, which sets a session cookie |
+| `POST /auth/logout` | Log out of this browser |
+| `GET /account` | View the logged-in account and its CSRF token |
+| `DELETE /account` | Delete the account and its interviews for good, after checking the password |
 | `POST /interviews` | Create an interview and its questions |
 | `GET /interviews?limit=20&offset=0` | List interviews, newest first |
 | `GET /interviews/{id}` | View one interview with its answers and feedback |
 | `POST /interviews/{id}/questions/{question_id}/answer` | Submit a final answer and get feedback |
 | `POST /interviews/{id}/questions/{question_id}/evaluation` | Retry a failed evaluation |
 | `POST /interviews/{id}/end` | End early and skip the remaining questions |
-| `POST /interviews/{id}/cancel` | Discard the interview |
+| `POST /interviews/{id}/cancel` | Discard the interview, but keep it in the list |
+| `DELETE /interviews/{id}` | Delete the interview and everything in it for good |
 
-Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`.
+Interviews need a login. While logged in, send the CSRF token from `GET /account` as the
+`X-CSRF-Token` header with every `POST` and `DELETE`.
+
+Every error has the same shape: `{"error": {"code": "...", "message": "..."}}`. When a
+daily or hourly limit is reached, it also has `retry_at`, the time to try again.
 
 ## Run it
 
-Requires Python 3.11 or newer and an OpenAI API key.
+Requires Python 3.11 or newer, Docker, and an OpenAI API key.
 
 ```bash
 python -m venv venv
@@ -46,24 +67,51 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Add your key to `.env`. Then create or update the database, and start the server:
+Add your key to `.env`. Then start PostgreSQL and the local mailbox, create or update the tables, and
+start the server:
 
 ```bash
+docker compose up -d --wait
 python -m alembic upgrade head
 python -m uvicorn app.main:app --reload
 ```
 
-If you already have a `career_mentor.db`, copy it somewhere safe before running Alembic.
+The app sends no real email. Read what it sent, including confirmation codes, in the local mailbox at
+http://127.0.0.1:8025.
+
+If your browser does not stay logged in on `http://localhost`, as in Safari, add
+`SECURE_COOKIES=false` to `.env`. It has no effect on a real website.
+
+To see this month's OpenAI spending, run `python scripts/show_spending.py`. The app calculates it from
+the prices in `app/config.py`, so also set a limit in the OpenAI dashboard, in case of a bug here.
+
+`python scripts/clean_up.py` removes accounts that were not confirmed within 7 days, and expired
+sessions, codes and sign-in attempts. Run it whenever you like. Nothing runs it automatically yet.
+
+`docker compose stop` stops both and keeps your interviews. `docker compose down --volumes` deletes the
+data for good.
+
+### Import interviews from an older version
+
+Older versions kept interviews in a SQLite file, `career_mentor.db`. To copy them into PostgreSQL, sign
+up and confirm your address, then run this once, before creating any interview:
+
+```bash
+python scripts/import_sqlite.py career_mentor.db you@example.com
+```
+
+It only reads the file, compares every record afterwards, and changes nothing if there is any problem.
 
 ## Tests
 
 ```bash
+docker compose up -d --wait
 pip install pytest httpx
 python -m pytest tests -q
 ```
 
-The tests run the whole workflow with a fake LLM and temporary databases. They need no API key and
-make no paid calls. CI runs them on every push.
+The tests run the whole workflow with a fake LLM, on temporary PostgreSQL databases that they create
+and delete. They never touch your interviews, need no API key and make no paid calls. CI runs them on every push.
 
 ## Project docs
 
